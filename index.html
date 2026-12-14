@@ -85,6 +85,7 @@ input[type=file]{padding:10px}
 .brand{font:800 15px var(--fd);color:var(--acc);margin-top:4px}
 .logo{background:#000;border-radius:20px;padding:12px;display:flex;justify-content:center;margin:4px 0 14px}.logo img{width:min(100%,220px);height:auto;display:block}
 .mcard{margin-bottom:12px}
+.mhead .thumb{flex:none}
 .mtog{display:flex;width:100%;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;text-align:left;min-height:64px}
 .mtog .name{display:block;font:800 17px var(--fd);overflow-wrap:anywhere}
 .mtog .sub{display:block}
@@ -222,14 +223,14 @@ let tab="inicio",month=curMonth(),cmpA=null,cmpB=null,q="",filter="todos",histTy
 const ICON={inicio:'<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',produtos:'<path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>',vender:'<path d="M12 5v14M5 12h14"/>',historico:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',relatorios:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'};
 const NAMES={inicio:"Dashboard",produtos:"Modelos",vender:"Vender",historico:"Histórico",relatorios:"Relatórios"};
 $("#tabs").innerHTML=Object.keys(ICON).map(k=>`<button data-act="tab" data-v="${k}" class="${k==="vender"?"sell":""}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${NAMES[k]}</button>`).join("");
-const thumb=p=>p?.photo?.startsWith("data:image/")?`<img class="thumb" alt="" src="${esc(p.photo)}">`:`<span class="thumb" aria-hidden="true">${esc((p?.flavor||p?.name||"$").trim().charAt(0).toUpperCase())}</span>`;
+const thumb=p=>{const ph=cfg().photos?.[p?.model||""];return ph&&ph.startsWith("data:image/")?`<img class="thumb" alt="" src="${esc(ph)}">`:""};
 const low=p=>p.stock<=0?'<span class="tag out">Esgotado</span>':p.stock<=p.min?'<span class="tag">Estoque baixo</span>':"";
 const kpi=(l,v,extra="",cls="")=>`<div class="card"><div class="lbl">${l}</div><div class="val ${cls}">${v}</div>${extra}</div>`;
 function delta(a,b,m,inverse){if(!b)return`<div class="sub">${a?"sem base em ":"nada em "}${mName(m,{month:"short"})}</div>`;
  const p=(a-b)/Math.abs(b)*100,good=inverse?p<=0:p>=0;return`<div class="sub"><b class="${good?"pos":"neg"}">${p>=0?"▲":"▼"} ${Math.abs(p).toFixed(0)}%</b> vs ${mName(m,{month:"short"})}</div>`}
 const mnav=(m,act)=>`<div class="mnav"><button data-act="${act}" data-v="-1" aria-label="Mês anterior">‹</button><b>${mName(m)}</b><button data-act="${act}" data-v="1" aria-label="Próximo mês" ${m>=curMonth()?"disabled":""}>›</button></div>`;
 const active=()=>Object.values(S.prods).filter(p=>!p.archived).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
-function prodRows(list,short){return`<div class="list">${list.map(p=>`<div class="row"><button class="hit" data-act="prod" data-id="${p.id}">${thumb(p)}<span class="grow"><span class="name">${esc(short?p.flavor:p.name)}</span><br><span class="sub num">${short?"":R(p.price)+" · "}${p.stock} em estoque</span> ${low(p)}</span></button><span class="acts"><button class="btn sm pri" data-act="sell" data-id="${p.id}" ${p.stock<=0?"disabled":""}>Vender</button><button class="btn sm" data-act="edit" data-id="${p.id}" aria-label="Editar ${esc(p.name)}">Editar</button></span></div>`).join("")}</div>`}
+function prodRows(list,short){return`<div class="list">${list.map(p=>`<div class="row"><button class="hit" data-act="prod" data-id="${p.id}"><span class="grow"><span class="name">${esc(short?p.flavor:p.name)}</span><br><span class="sub num">${short?"":R(p.price)+" · "}${p.stock} em estoque</span> ${low(p)}</span></button><span class="acts"><button class="btn sm pri" data-act="sell" data-id="${p.id}" ${p.stock<=0?"disabled":""}>Vender</button><button class="btn sm" data-act="edit" data-id="${p.id}" aria-label="Editar ${esc(p.name)}">Editar</button></span></div>`).join("")}</div>`}
 let ordMode=false,cpOpt={all:false,price:true},openM=new Set();
 const cfg=()=>docs().cfg||{models:[],flavors:{}};
 const byOrder=(list,key,saved,fb)=>{const ix=new Map((saved||[]).map((k,i)=>[k,i]));return[...list].sort((x,y)=>(ix.has(key(x))?ix.get(key(x)):1e9)-(ix.has(key(y))?ix.get(key(y)):1e9)||fb(x,y))};
@@ -242,14 +243,14 @@ function modelCards(list){const g={};list.forEach(p=>(g[p.model||""]||(g[p.model
    :`<span class="acts"><button class="btn sm" data-act="addflavor" data-m="${esc(m)}">+ Sabor</button><button class="btn sm" data-act="editmodel" data-m="${esc(m)}">Editar modelo</button></span>`;
   const body=ordMode?`<div class="list">${v.map((x,i)=>`<div class="row"><span class="grow name">${esc(x.flavor)}</span><span class="acts" style="flex-direction:row">${arrow("fup",`data-id="${x.id}"`,i===0,"Subir sabor")}${arrow("fdown",`data-id="${x.id}"`,i===v.length-1,"Descer sabor")}</span></div>`).join("")}</div>`:prodRows(v,true);
   const info=`${v.length} sabor${v.length>1?"es":""} · ${u} un · ${R(pr[0])}`;
-  if(ordMode)return`<section class="mcard"><div class="mhead"><div class="grow"><div class="name">${esc(m||"Sem modelo")}</div><div class="sub num">${info}</div></div>${head}</div>${body}</section>`;
+  if(ordMode)return`<section class="mcard"><div class="mhead">${thumb({model:m})}<div class="grow"><div class="name">${esc(m||"Sem modelo")}</div><div class="sub num">${info}</div></div>${head}</div>${body}</section>`;
   const open=q.trim()!==""||openM.has(m);
-  return`<section class="mcard"><button class="mtog" data-act="mtog" data-m="${esc(m)}" aria-expanded="${open}"><span class="grow"><span class="name">${esc(m||"Sem modelo")}</span><span class="sub num">${info}</span></span><span class="chev" aria-hidden="true">▾</span></button>${open?`<div class="macts"><button class="btn sm" data-act="addflavor" data-m="${esc(m)}">+ Sabor</button><button class="btn sm" data-act="editmodel" data-m="${esc(m)}">Editar modelo</button></div>${body}`:""}</section>`}).join("")}
+  return`<section class="mcard"><button class="mtog" data-act="mtog" data-m="${esc(m)}" aria-expanded="${open}">${thumb({model:m})}<span class="grow"><span class="name">${esc(m||"Sem modelo")}</span><span class="sub num">${info}</span></span><span class="chev" aria-hidden="true">▾</span></button>${open?`<div class="macts"><button class="btn sm" data-act="addflavor" data-m="${esc(m)}">+ Sabor</button><button class="btn sm" data-act="editmodel" data-m="${esc(m)}">Editar modelo</button></div>${body}`:""}</section>`}).join("")}
 function moveModel(m,dir){if(!canWrite())return;const vis=orderedModels([...new Set(active().map(p=>p.model||""))]),i=vis.indexOf(m),j=i+dir;if(i<0||j<0||j>=vis.length)return;
  [vis[i],vis[j]]=[vis[j],vis[i]];write("cfg",{...cfg(),models:[...vis,...(cfg().models||[]).filter(x=>!vis.includes(x))]});render()}
 function moveFlavor(id,dir){if(!canWrite())return;const p=S.prods[id];if(!p)return;const vis=orderedFlavors(p.model,active().filter(x=>x.model===p.model)).map(x=>x.id),i=vis.indexOf(id),j=i+dir;if(i<0||j<0||j>=vis.length)return;
  [vis[i],vis[j]]=[vis[j],vis[i]];const c=cfg();write("cfg",{...c,flavors:{...(c.flavors||{}),[p.model]:[...vis,...((c.flavors||{})[p.model]||[]).filter(x=>!vis.includes(x))]}});render()}
-function cfgRename(a,b){const c=docs().cfg;if(!c)return;write("cfg",{models:(c.models||[]).map(x=>x===a?b:x),flavors:Object.fromEntries(Object.entries(c.flavors||{}).map(([k,v])=>[k===a?b:k,v]))})}
+function cfgRename(a,b){const c=docs().cfg;if(!c)return;write("cfg",{...c,models:(c.models||[]).map(x=>x===a?b:x),flavors:Object.fromEntries(Object.entries(c.flavors||{}).map(([k,v])=>[k===a?b:k,v])),photos:Object.fromEntries(Object.entries(c.photos||{}).map(([k,v])=>[k===a?b:k,v]))})}
 /* texto do estoque para o WhatsApp: mesma ordem da lista, sem quantidades */
 function stockText(o){const g={};Object.values(S.prods).filter(p=>!p.archived&&(o.all||p.stock>0)).forEach(p=>(g[p.model||""]||(g[p.model||""]=[])).push(p));
  return orderedModels(Object.keys(g)).map(m=>{const v=orderedFlavors(m,g[m]),pr=[...new Set(v.map(x=>x.price))],fmt=c=>mIn(c)+" R$",lines=[];
@@ -398,12 +399,15 @@ const photoPicker=cb=>{$("#f_photo").onchange=e=>{const file=e.target.files[0];i
   img.onload=()=>{const c=document.createElement("canvas");c.width=c.height=180;const z=Math.min(img.width,img.height);c.getContext("2d").drawImage(img,(img.width-z)/2,(img.height-z)/2,z,z,0,0,180,180);cb(c.toDataURL("image/jpeg",.72));URL.revokeObjectURL(url);toast("Foto pronta")};
   img.onerror=()=>toast("Não consegui abrir essa foto.");img.src=url}};
 const listOf=(id,arr)=>`<datalist id="${id}">${arr.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>`;
-function modelForm(model){
+let mph=null;
+const setPhoto=(m,ph)=>{const c=cfg(),o={...(c.photos||{})};if(ph)o[m]=ph;else delete o[m];write("cfg",{...c,photos:o})};
+function modelForm(model){mph=null;
  const all=Object.values(S.prods),vs=model?all.filter(x=>x.model===model):[],ref=vs[0],cats=[...new Set(all.map(x=>x.cat).filter(Boolean))];fi=0;
  form(model?"Novo sabor em "+esc(model):"Novo modelo",
   (model?"":field("Nome do modelo","model",'autocomplete="off" maxlength="80"')+field("Categoria (opcional)","cat",'list="cats" autocomplete="off" maxlength="40"')+listOf("cats",cats))+
   `<div class="grid2">${model?"":field("Preço de venda do modelo","price",M_)}${field("Avisar quando restar","min",N_,ref?ref.min:"2")}</div>`+
   `<p class="sub" style="margin:0">${model?"O preço de venda é o do modelo: "+R(ref.price)+".":"O preço de venda é um só e vale para todos os sabores do modelo."}</p>`+
+  (model?"":`<label class="field"><span>Foto do modelo (opcional)</span><input type="file" accept="image/*" id="f_photo"></label>`)+
   field("Data da compra","date",'type="date"',today())+
   `<div class="lbl" style="font-weight:700">Sabores</div><div id="flv" class="stack">${flavorRow()}</div><button type="button" class="btn full" data-act="addrow">+ Adicionar outro sabor</button><div class="card" id="preview"></div>`,
   model?"Cadastrar sabor":"Cadastrar modelo",f=>{
@@ -426,20 +430,20 @@ function modelForm(model){
    for(const o of out){const pid=uid(),unit=o.qty?Math.round(o.total/o.qty):0;
     write("p_"+pid,prodDoc({model:m,flavor:o.n,cat,price,cost:unit,min}));
     if(o.qty>0)addMove({type:"buy",pid,name:m+" · "+o.n,model:m,qty:o.qty,total:o.total,unit,date})}
-   openM.add(m);done(out.length>1?out.length+" sabores cadastrados":"Sabor cadastrado")});
+   if(!model&&mph)setPhoto(m,mph);openM.add(m);done(out.length>1?out.length+" sabores cadastrados":"Sabor cadastrado")});
  const upd=()=>{const price=model?ref.price:money($("#f_price").value);let inv=0,n=0;
   document.querySelectorAll("#panel [data-row]").forEach(r=>{const q=int(r.querySelector("[data-k=q]").value||0),t=money(r.querySelector("[data-k=t]").value),u=r.querySelector("[data-u]");
    if(q>0&&t>=0){inv+=t;n+=q;u.textContent=`Custo por unidade: ${R(t/q)}`+(price>=0?` · lucro por unidade: ${R(price-t/q)}`:"")}else u.textContent=""});
   const line=(l,v,c="")=>`<div class="split"><span>${l}</span><b class="num ${c}">${v}</b></div>`;
   $("#preview").innerHTML=n?line("Unidades",n)+line("Investimento",R(inv))+line("Custo médio por unidade",R(inv/n))+(price>=0?line("Se vender tudo, entra",R(price*n))+line("Lucro previsto",R(price*n-inv),price*n<inv?"neg":"pos"):""):'<span class="sub">Preencha quantidade e custo total de cada sabor para ver o custo por unidade e o lucro.</span>'};
- $("#panel form").oninput=upd;upd()}
+ $("#panel form").oninput=upd;upd();if(!model)photoPicker(d=>mph=d)}
 function editFlavor(id){const p=S.prods[id];if(!p)return;let photo=p.photo||"";const all=Object.values(S.prods);
  form("Editar sabor",
   field("Modelo","model",'list="models" autocomplete="off" maxlength="80"',p.model)+listOf("models",[...new Set(all.map(x=>x.model).filter(Boolean))])+
   field("Sabor","flavor",'autocomplete="off" maxlength="60"',p.flavor)+
   field("Categoria (opcional)","cat",'list="cats" autocomplete="off" maxlength="40"',p.cat||"")+listOf("cats",[...new Set(all.map(x=>x.cat).filter(Boolean))])+
   `${field("Avisar quando restar","min",N_,p.min)}<p class="sub" style="margin:0">O preço de venda é do modelo (${R(p.price)}). Para mudar, use Editar modelo.</p>`+
-  `<label class="field"><span>Foto (opcional)</span><input type="file" accept="image/*" id="f_photo"></label>`+buyList(id),
+  buyList(id),
   "Salvar alterações",f=>{
    const model=f.model.value.trim(),flavor=f.flavor.value.trim(),tgt=all.find(x=>x.id!==id&&x.model===model),price=tgt?tgt.price:p.price,min=int(f.min.value||0);
    if(!model)return fail("Digite o nome do modelo.");if(!flavor)return fail("Digite o nome do sabor.");
@@ -451,9 +455,10 @@ function editFlavor(id){const p=S.prods[id];if(!p)return;let photo=p.photo||"";c
    if(model!==p.model&&docs().cfg){const c=docs().cfg;write("cfg",{...c,flavors:{...(c.flavors||{}),[p.model]:((c.flavors||{})[p.model]||[]).filter(x=>x!==id)}})}
    done("Sabor atualizado")});
  $("#panel form").insertAdjacentHTML("afterend",`<button class="btn dan full" style="margin-top:12px" data-act="delprod" data-id="${id}">Excluir sabor</button>`);
- photoPicker(d=>photo=d)}
-function editModel(m){const vs=Object.values(S.prods).filter(x=>x.model===m);if(!vs.length)return;const ref=vs[0],samePrice=vs.every(x=>x.price===ref.price),sameMin=vs.every(x=>x.min===ref.min),allArch=vs.every(x=>x.archived);
+}
+function editModel(m){mph=null;const vs=Object.values(S.prods).filter(x=>x.model===m);if(!vs.length)return;const ref=vs[0],samePrice=vs.every(x=>x.price===ref.price),sameMin=vs.every(x=>x.min===ref.min),allArch=vs.every(x=>x.archived);
  form("Editar modelo",field("Nome do modelo","model",'autocomplete="off" maxlength="80"',m)+field("Categoria (opcional)","cat",'autocomplete="off" maxlength="40"',ref.cat||"")+
+  `<div class="field"><span>Foto do modelo (opcional)</span><div class="split" style="justify-content:flex-start;align-items:center" id="phrow">${thumb({model:m})}${thumb({model:m})?'<button type="button" class="link" data-act="rmphoto">Remover foto</button>':""}</div><input type="file" accept="image/*" id="f_photo"></div>`+
   `<div class="grid2">${field("Preço de venda do modelo","price",M_,samePrice?mIn(ref.price):"")}${field("Avisar quando restar","min",N_,sameMin?ref.min:"")}</div>`+
   `<p class="sub" style="margin:0">O preço e o aviso de estoque valem para os ${vs.length} sabor${vs.length>1?"es":""} deste modelo.</p>`,
   "Salvar modelo",f=>{
@@ -464,8 +469,9 @@ function editModel(m){const vs=Object.values(S.prods).filter(x=>x.model===m);if(
    if(nm.toLowerCase()!==m.toLowerCase()&&Object.values(S.prods).some(x=>(x.model||"").toLowerCase()===nm.toLowerCase()))return fail("Já existe um modelo com esse nome.");
    if(!canWrite())return;
    for(const x of vs)write("p_"+x.id,prodDoc({...x,model:nm,cat:f.cat.value.trim(),price:pr??x.price,min:mn??x.min}));
-   if(nm!==m)cfgRename(m,nm);done("Modelo atualizado")});
- $("#panel form").insertAdjacentHTML("afterend",`<div class="stack" style="margin-top:12px"><button class="btn full" data-act="addflavor" data-m="${esc(m)}">+ Adicionar sabor</button><button class="btn full" data-act="archmodel" data-v="${allArch?0:1}" data-m="${esc(m)}">${allArch?"Reativar modelo":"Arquivar modelo (mantém o histórico)"}</button><button class="btn dan full" data-act="delmodel" data-m="${esc(m)}">Excluir modelo e todos os sabores</button></div>`)}
+   if(nm!==m)cfgRename(m,nm);if(mph!==null)setPhoto(nm,mph);done("Modelo atualizado")});
+ $("#panel form").insertAdjacentHTML("afterend",`<div class="stack" style="margin-top:12px"><button class="btn full" data-act="addflavor" data-m="${esc(m)}">+ Adicionar sabor</button><button class="btn full" data-act="archmodel" data-v="${allArch?0:1}" data-m="${esc(m)}">${allArch?"Reativar modelo":"Arquivar modelo (mantém o histórico)"}</button><button class="btn dan full" data-act="delmodel" data-m="${esc(m)}">Excluir modelo e todos os sabores</button></div>`);
+ photoPicker(d=>mph=d)}
 function buyList(id){const l=S.moves.filter(x=>x.pid===id&&x.type==="buy").reverse();
  return`<div class="field"><span>Compras: quantidade e custo total</span>${l.length?`<div class="list">${l.map(x=>`<div class="row"><span class="grow"><b class="num">${x.qty} un · ${R(buyV(x))}</b><br><span class="sub">${dBR(x.date)} · ${R(buyV(x)/x.qty)} cada</span></span><button type="button" class="btn sm" data-act="editbuy" data-doc="${x.doc}" data-id="${x.id}">Corrigir</button></div>`).join("")}</div><span style="font-weight:400">Salve as outras alterações antes de corrigir uma compra.</span>`:`<button type="button" class="btn" data-act="restock" data-id="${id}">Adicionar compra</button>`}</div>`}
 function editBuy(doc,id){const x=docs()[doc]?.items[id];if(!x)return;const p=S.prods[x.pid];
@@ -577,7 +583,7 @@ function validate(j){if(j?.app!=="modelos-sabores"||!j.docs)throw 0;const int_=N
     if(x.total!=null&&!int_(x.total))throw 0;
     const need={sale:["qty","total","cost"],buy:["qty","unit"],exp:["value"],adj:["qty","loss"]}[x.type];if(!need||!need.every(f=>int_(x[f])))throw 0}
    out[k]={items:v.items}}
-  else if(k==="cfg"){const ok=a=>Array.isArray(a)&&a.every(x=>typeof x==="string");if(!ok(v.models||[])||!Object.values(v.flavors||{}).every(ok))throw 0;out[k]={models:v.models||[],flavors:v.flavors||{}}}
+  else if(k==="cfg"){const ok=a=>Array.isArray(a)&&a.every(x=>typeof x==="string");if(!ok(v.models||[])||!Object.values(v.flavors||{}).every(ok))throw 0;out[k]={models:v.models||[],flavors:v.flavors||{},photos:Object.fromEntries(Object.entries(v.photos||{}).filter(([,x])=>typeof x==="string"&&x.startsWith("data:image/")&&x.length<200000))}}
   else throw 0}
  return out}
 
@@ -596,7 +602,7 @@ document.addEventListener("click",e=>{
  const b=e.target.closest("[data-act]");if(!b||b.disabled)return;const{act,v,id,doc,m}=b.dataset;
  const A={
   tab(){tab=v;q="";filter="todos";ordMode=false;if(v==="historico"&&histType==="owed")histType="todos";render();scrollTo(0,0)},
-  close,new:()=>modelForm(),edit:()=>editFlavor(id),addflavor:()=>modelForm(m),copystock:copyStock,mtog(){openM.has(m)?openM.delete(m):openM.add(m);render()},ordtoggle(){ordMode=!ordMode;if(ordMode){q="";filter="todos"}render()},
+  close,new:()=>modelForm(),edit:()=>editFlavor(id),addflavor:()=>modelForm(m),copystock:copyStock,rmphoto(){mph="";$("#phrow").innerHTML='<span class="sub">A foto será removida ao salvar.</span>'},mtog(){openM.has(m)?openM.delete(m):openM.add(m);render()},ordtoggle(){ordMode=!ordMode;if(ordMode){q="";filter="todos"}render()},
   mup:()=>moveModel(m,-1),mdown:()=>moveModel(m,1),fup:()=>moveFlavor(id,-1),fdown:()=>moveFlavor(id,1),
   async copytxt(){const t=$("#cptxt");try{await navigator.clipboard.writeText(t.value);toast("Copiado. Cole no WhatsApp.")}catch(e){t.select();t.setSelectionRange(0,99999);let ok=false;try{ok=document.execCommand("copy")}catch(x){}toast(ok?"Copiado. Cole no WhatsApp.":"Segure no texto e toque em Copiar.")}},
   editmodel:()=>editModel(m),
