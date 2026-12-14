@@ -84,7 +84,14 @@ input[type=file]{padding:10px}
 .hbar{height:8px;margin:6px 0 3px}.hbar i{display:block;height:100%;background:var(--rev);border-radius:0 4px 4px 0;min-width:2px}
 .brand{font:800 15px var(--fd);color:var(--acc);margin-top:4px}
 .logo{background:#000;border-radius:20px;padding:12px;display:flex;justify-content:center;margin:4px 0 14px}.logo img{width:min(100%,220px);height:auto;display:block}
-.mcard{margin-bottom:16px}
+.mcard{margin-bottom:12px}
+.mtog{display:flex;width:100%;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;text-align:left;min-height:64px}
+.mtog .name{display:block;font:800 17px var(--fd);overflow-wrap:anywhere}
+.mtog .sub{display:block}
+.chev{font-size:20px;color:var(--mut);transition:transform .2s;flex:none}
+.mtog[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.macts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 8px}
+@media (prefers-reduced-motion:reduce){.chev{transition:none}}
 a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}
 .arrow{width:48px;padding:8px 0;font-size:16px}
 .chk{display:flex;gap:12px;align-items:center;font-weight:600;min-height:44px}
@@ -223,7 +230,7 @@ function delta(a,b,m,inverse){if(!b)return`<div class="sub">${a?"sem base em ":"
 const mnav=(m,act)=>`<div class="mnav"><button data-act="${act}" data-v="-1" aria-label="Mês anterior">‹</button><b>${mName(m)}</b><button data-act="${act}" data-v="1" aria-label="Próximo mês" ${m>=curMonth()?"disabled":""}>›</button></div>`;
 const active=()=>Object.values(S.prods).filter(p=>!p.archived).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
 function prodRows(list,short){return`<div class="list">${list.map(p=>`<div class="row"><button class="hit" data-act="prod" data-id="${p.id}">${thumb(p)}<span class="grow"><span class="name">${esc(short?p.flavor:p.name)}</span><br><span class="sub num">${short?"":R(p.price)+" · "}${p.stock} em estoque</span> ${low(p)}</span></button><span class="acts"><button class="btn sm pri" data-act="sell" data-id="${p.id}" ${p.stock<=0?"disabled":""}>Vender</button><button class="btn sm" data-act="edit" data-id="${p.id}" aria-label="Editar ${esc(p.name)}">Editar</button></span></div>`).join("")}</div>`}
-let ordMode=false,cpOpt={all:false,price:true};
+let ordMode=false,cpOpt={all:false,price:true},openM=new Set();
 const cfg=()=>docs().cfg||{models:[],flavors:{}};
 const byOrder=(list,key,saved,fb)=>{const ix=new Map((saved||[]).map((k,i)=>[k,i]));return[...list].sort((x,y)=>(ix.has(key(x))?ix.get(key(x)):1e9)-(ix.has(key(y))?ix.get(key(y)):1e9)||fb(x,y))};
 const orderedModels=names=>byOrder(names,x=>x,cfg().models,(x,y)=>x.localeCompare(y,"pt-BR"));
@@ -234,7 +241,10 @@ function modelCards(list){const g={};list.forEach(p=>(g[p.model||""]||(g[p.model
   const head=ordMode?`<span class="acts" style="flex-direction:row">${arrow("mup",`data-m="${esc(m)}"`,mi===0,"Subir modelo")}${arrow("mdown",`data-m="${esc(m)}"`,mi===names.length-1,"Descer modelo")}</span>`
    :`<span class="acts"><button class="btn sm" data-act="addflavor" data-m="${esc(m)}">+ Sabor</button><button class="btn sm" data-act="editmodel" data-m="${esc(m)}">Editar modelo</button></span>`;
   const body=ordMode?`<div class="list">${v.map((x,i)=>`<div class="row"><span class="grow name">${esc(x.flavor)}</span><span class="acts" style="flex-direction:row">${arrow("fup",`data-id="${x.id}"`,i===0,"Subir sabor")}${arrow("fdown",`data-id="${x.id}"`,i===v.length-1,"Descer sabor")}</span></div>`).join("")}</div>`:prodRows(v,true);
-  return`<section class="mcard"><div class="mhead"><div class="grow"><div class="name">${esc(m||"Sem modelo")}</div><div class="sub num">${v.length} sabor${v.length>1?"es":""} · ${u} un · ${R(pr[0])}</div></div>${head}</div>${body}</section>`}).join("")}
+  const info=`${v.length} sabor${v.length>1?"es":""} · ${u} un · ${R(pr[0])}`;
+  if(ordMode)return`<section class="mcard"><div class="mhead"><div class="grow"><div class="name">${esc(m||"Sem modelo")}</div><div class="sub num">${info}</div></div>${head}</div>${body}</section>`;
+  const open=q.trim()!==""||openM.has(m);
+  return`<section class="mcard"><button class="mtog" data-act="mtog" data-m="${esc(m)}" aria-expanded="${open}"><span class="grow"><span class="name">${esc(m||"Sem modelo")}</span><span class="sub num">${info}</span></span><span class="chev" aria-hidden="true">▾</span></button>${open?`<div class="macts"><button class="btn sm" data-act="addflavor" data-m="${esc(m)}">+ Sabor</button><button class="btn sm" data-act="editmodel" data-m="${esc(m)}">Editar modelo</button></div>${body}`:""}</section>`}).join("")}
 function moveModel(m,dir){if(!canWrite())return;const vis=orderedModels([...new Set(active().map(p=>p.model||""))]),i=vis.indexOf(m),j=i+dir;if(i<0||j<0||j>=vis.length)return;
  [vis[i],vis[j]]=[vis[j],vis[i]];write("cfg",{...cfg(),models:[...vis,...(cfg().models||[]).filter(x=>!vis.includes(x))]});render()}
 function moveFlavor(id,dir){if(!canWrite())return;const p=S.prods[id];if(!p)return;const vis=orderedFlavors(p.model,active().filter(x=>x.model===p.model)).map(x=>x.id),i=vis.indexOf(id),j=i+dir;if(i<0||j<0||j>=vis.length)return;
@@ -416,7 +426,7 @@ function modelForm(model){
    for(const o of out){const pid=uid(),unit=o.qty?Math.round(o.total/o.qty):0;
     write("p_"+pid,prodDoc({model:m,flavor:o.n,cat,price,cost:unit,min}));
     if(o.qty>0)addMove({type:"buy",pid,name:m+" · "+o.n,model:m,qty:o.qty,total:o.total,unit,date})}
-   done(out.length>1?out.length+" sabores cadastrados":"Sabor cadastrado")});
+   openM.add(m);done(out.length>1?out.length+" sabores cadastrados":"Sabor cadastrado")});
  const upd=()=>{const price=model?ref.price:money($("#f_price").value);let inv=0,n=0;
   document.querySelectorAll("#panel [data-row]").forEach(r=>{const q=int(r.querySelector("[data-k=q]").value||0),t=money(r.querySelector("[data-k=t]").value),u=r.querySelector("[data-u]");
    if(q>0&&t>=0){inv+=t;n+=q;u.textContent=`Custo por unidade: ${R(t/q)}`+(price>=0?` · lucro por unidade: ${R(price-t/q)}`:"")}else u.textContent=""});
@@ -586,7 +596,7 @@ document.addEventListener("click",e=>{
  const b=e.target.closest("[data-act]");if(!b||b.disabled)return;const{act,v,id,doc,m}=b.dataset;
  const A={
   tab(){tab=v;q="";filter="todos";ordMode=false;if(v==="historico"&&histType==="owed")histType="todos";render();scrollTo(0,0)},
-  close,new:()=>modelForm(),edit:()=>editFlavor(id),addflavor:()=>modelForm(m),copystock:copyStock,ordtoggle(){ordMode=!ordMode;if(ordMode){q="";filter="todos"}render()},
+  close,new:()=>modelForm(),edit:()=>editFlavor(id),addflavor:()=>modelForm(m),copystock:copyStock,mtog(){openM.has(m)?openM.delete(m):openM.add(m);render()},ordtoggle(){ordMode=!ordMode;if(ordMode){q="";filter="todos"}render()},
   mup:()=>moveModel(m,-1),mdown:()=>moveModel(m,1),fup:()=>moveFlavor(id,-1),fdown:()=>moveFlavor(id,1),
   async copytxt(){const t=$("#cptxt");try{await navigator.clipboard.writeText(t.value);toast("Copiado. Cole no WhatsApp.")}catch(e){t.select();t.setSelectionRange(0,99999);let ok=false;try{ok=document.execCommand("copy")}catch(x){}toast(ok?"Copiado. Cole no WhatsApp.":"Segure no texto e toque em Copiar.")}},
   editmodel:()=>editModel(m),
