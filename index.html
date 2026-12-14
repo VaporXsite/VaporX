@@ -97,6 +97,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .arrow{width:48px;padding:8px 0;font-size:16px}
 .chk{display:flex;gap:12px;align-items:center;font-weight:600;min-height:44px}
 .chk input{-webkit-appearance:auto;appearance:auto;width:24px;height:24px;min-height:0;padding:0;flex:none;accent-color:var(--acc)}
+  .qr{background:#fff;border-radius:14px;padding:8px;width:100%;max-width:300px;margin:0 auto}.qr svg{display:block;width:100%;height:auto}
 textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;font:15px/1.5 var(--f);color:inherit;resize:vertical}
 .mhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 2px 8px}
 .mhead .name{font:800 17px var(--fd)}
@@ -206,7 +207,7 @@ function compute(){
   else{m.rev+=x.total;m.cogs+=x.cost;m.units+=x.qty;m.n++;m.profit+=x.total-x.cost;all.rev+=x.total;all.profit+=x.total-x.cost;
    if(x.paid)all.back+=x.total;else all.owed+=x.total;
    if(p){p.stock-=x.qty;p.sold+=x.qty}
-   const t=m.prods[x.pid]||(m.prods[x.pid]={name:p?.name||x.name,qty:0,rev:0,profit:0});t.qty+=x.qty;t.rev+=x.total;t.profit+=x.total-x.cost;
+   const kk=x.pid||"m:"+x.name,t=m.prods[kk]||(m.prods[kk]={name:p?.name||x.name,qty:0,rev:0,profit:0});t.qty+=x.qty;t.rev+=x.total;t.profit+=x.total-x.cost;
    m.pay[x.pay]=(m.pay[x.pay]||0)+x.total}}
  S={prods,moves,months,all,M:m=>months[m]||{rev:0,cogs:0,exp:0,buy:0,units:0,n:0,profit:0,prods:{},pay:{}}};
 }
@@ -260,7 +261,7 @@ function refreshCopy(){cpOpt={price:$("#o_price").checked,all:$("#o_all").checke
 function copyStock(){sheet("Copiar estoque",`<div class="stack"><label class="chk"><input type="checkbox" id="o_price" ${cpOpt.price?"checked":""}> Mostrar preço</label><label class="chk"><input type="checkbox" id="o_all" ${cpOpt.all?"checked":""}> Incluir sabores esgotados</label>
  <textarea id="cptxt" readonly rows="14" aria-label="Texto do estoque"></textarea><button class="btn pri full" data-act="copytxt">Copiar texto</button><a class="btn full" id="wa" target="_blank" rel="noopener">Abrir no WhatsApp</a><p class="sub" style="margin:0">Só entram sabores com estoque, sem quantidade. A ordem é a que você deixou em Modelos, com o botão Ordenar lista.</p></div>`);refreshCopy()}
 function moveRow(x){const p=S.prods[x.pid],n=esc(p?.name||x.name||"");let t,s,v,c="";
- if(x.type==="sale"){t=n;s=`Venda · ${x.qty} un · ${esc(x.pay)}${x.paid?"":" (a receber)"}`;v="+"+R(x.total);c="pos"}
+ if(x.type==="sale"){t=n;s=`Venda${x.manual?" manual":""} · ${x.qty} un · ${esc(x.pay)}${x.paid?"":" (a receber)"}`;v="+"+R(x.total);c="pos"}
  else if(x.type==="buy"){t=n;s=`Compra · ${x.qty} un · ${R(buyV(x)/x.qty)} cada`;v="−"+R(buyV(x))}
  else if(x.type==="exp"){t=esc(x.desc);s="Despesa";v="−"+R(x.value);c="neg"}
  else{t=n;s=`Ajuste de estoque · ${x.qty>0?"+":""}${x.qty} un`;v=x.loss?"−"+R(x.loss):"";c="neg"}
@@ -285,7 +286,7 @@ function agg(f,t){const r={rev:0,profit:0,buy:0,exp:0,units:0,n:0,prods:{},model
   else if(x.type==="exp"){r.exp+=x.value;r.profit-=x.value}
   else if(x.type==="adj"){r.exp+=x.loss||0;r.profit-=x.loss||0}
   else{r.rev+=x.total;r.profit+=x.total-x.cost;r.units+=x.qty;r.n++;
-   const q=r.prods[x.pid]||(r.prods[x.pid]={name:S.prods[x.pid]?.name||x.name,qty:0,rev:0,profit:0});q.qty+=x.qty;q.rev+=x.total;q.profit+=x.total-x.cost;
+   const kk=x.pid||"m:"+x.name,q=r.prods[kk]||(r.prods[kk]={name:S.prods[x.pid]?.name||x.name,qty:0,rev:0,profit:0});q.qty+=x.qty;q.rev+=x.total;q.profit+=x.total-x.cost;
    const mn=S.prods[x.pid]?.model??x.model??x.name,w=r.models[mn]||(r.models[mn]={name:mn,qty:0,rev:0,profit:0});w.qty+=x.qty;w.rev+=x.total;w.profit+=x.total-x.cost;
    r.pay[x.pay]=(r.pay[x.pay]||0)+x.total}}
  return r}
@@ -332,9 +333,9 @@ const V={
   <div style="margin-top:12px"><button class="btn full" data-act="expense">Lançar despesa (frete, embalagem, anúncio…)</button></div>
   <div style="text-align:center;margin-top:16px"><button class="link" data-act="backup">Backup e planilha</button></div>`},
  produtos(){return`<div class="split"><h1>Modelos</h1><button class="btn sm pri" data-act="new">+ Novo modelo</button></div>
-  <div class="stack">${ordMode?`<div class="note"><span>Use ▲ e ▼ para mudar a ordem. O texto do WhatsApp segue esta ordem.</span><button class="btn sm pri" data-act="ordtoggle">Concluir</button></div>`:`<div class="grid2"><button class="btn" data-act="copystock">Copiar estoque</button><button class="btn" data-act="ordtoggle">Ordenar lista</button></div><input id="q" type="search" placeholder="Buscar modelo ou sabor" aria-label="Buscar modelo ou sabor" value="${esc(q)}">
+  <div class="stack">${ordMode?`<div class="note"><span>Use ▲ e ▼ para mudar a ordem. O texto do WhatsApp segue esta ordem.</span><button class="btn sm pri" data-act="ordtoggle">Concluir</button></div>`:`<div class="grid2"><button class="btn" data-act="copystock">Copiar estoque</button><button class="btn" data-act="ordtoggle">Ordenar lista</button></div><button class="btn full" data-act="manual">Venda manual</button><input id="q" type="search" placeholder="Buscar modelo ou sabor" aria-label="Buscar modelo ou sabor" value="${esc(q)}">
   <div class="chips">${[["todos","Todos"],["baixo","Estoque baixo"],["arq","Arquivados"]].map(([k,l])=>`<button class="chip" data-act="filter" data-v="${k}" aria-pressed="${filter===k}">${l}</button>`).join("")}</div>`}<div id="plist">${plist()}</div></div>`},
- vender(){const l=active();return`<h1>Registrar venda</h1><p class="sub">Toque em Vender no sabor.</p>${l.length?`<input id="q" type="search" placeholder="Buscar modelo ou sabor" aria-label="Buscar modelo ou sabor" value="${esc(q)}" style="margin-bottom:10px"><div id="plist">${plist()}</div>`:'<div class="card empty"><b>Nenhum modelo ainda</b>Cadastre um modelo e seus sabores para começar a vender.<br><button class="btn pri" data-act="new">Cadastrar modelo</button></div>'}`},
+ vender(){const l=active();return`<h1>Registrar venda</h1><p class="sub">Toque em Vender no sabor.</p><button class="btn full" data-act="manual" style="margin-bottom:12px">Venda manual</button>${l.length?`<input id="q" type="search" placeholder="Buscar modelo ou sabor" aria-label="Buscar modelo ou sabor" value="${esc(q)}" style="margin-bottom:10px"><div id="plist">${plist()}</div>`:'<div class="card empty"><b>Nenhum modelo ainda</b>Cadastre um modelo e seus sabores para começar a vender.<br><button class="btn pri" data-act="new">Cadastrar modelo</button></div>'}`},
  historico(){const owed=histType==="owed";const l=S.moves.filter(x=>owed?x.type==="sale"&&!x.paid:x.date.startsWith(histMonth)&&(histType==="todos"||x.type===histType)).reverse();
   return`<h1>Histórico</h1>${owed?"":mnav(histMonth,"hm")}<div class="chips" style="margin-bottom:10px">${[["todos","Tudo"],["sale","Vendas"],["buy","Compras"],["exp","Despesas"],["owed","A receber"]].map(([k,t])=>`<button class="chip" data-act="ht" data-v="${k}" aria-pressed="${histType===k}">${t}</button>`).join("")}</div>
   ${l.length?`<div class="list">${l.map(moveRow).join("")}</div>`:`<div class="card empty">${owed?"Ninguém devendo.":"Nenhum lançamento neste mês."}</div>`}`},
@@ -362,7 +363,7 @@ const V={
 function plist(){const s=q.trim().toLowerCase();let l=tab==="produtos"&&filter==="arq"?Object.values(S.prods).filter(p=>p.archived):active();
  if(tab==="produtos"&&filter==="baixo")l=l.filter(p=>p.stock<=p.min);
  l=l.filter(p=>(p.name+" "+p.cat).toLowerCase().includes(s));
- return l.length?modelCards(l):'<div class="card empty">Nenhum sabor aqui.</div>'}
+ return l.length?modelCards(l):'<div class="card empty">Nenhum sabor aqui.'+(tab==="vender"?'<br><button class="btn pri" data-act="manual">Registrar venda manual</button>':"")+'</div>'}
 function render(){
  compute();
  const b=$("#banner");
@@ -512,7 +513,7 @@ function sell(id){const p=S.prods[id];if(!p)return;if(p.stock<=0)return toast("S
    if(!canWrite())return;
    const pay=$("#panel [data-act=pay][aria-pressed=true]").dataset.v;
    const r=addMove({type:"sale",pid:id,name:p.name,model:p.model,qty:v.qty,total:v.total,cost:v.cost,pay,paid:pay!=="Fiado",client:f.client.value.trim(),date:f.date.value});
-   const left=p.stock-v.qty;done(`Venda de ${R(v.total)} registrada. Restam ${left}.`,()=>delMove(r.doc,r.id))});
+   const left=p.stock-v.qty;if(pay==='Pix'&&v.total>0){close();render();pixSheet(v.total,'Venda registrada. Cobre '+(v.qty>1?v.qty+' × ':'')+p.name)}else done(`Venda de ${R(v.total)} registrada. Restam ${left}.`,()=>delMove(r.doc,r.id))});
  function calc(){const qty=int($("#f_qty").value),price=money($("#f_price").value),disc=$("#f_disc").value.trim()?money($("#f_disc").value):0,total=qty*price-disc;return{qty,price,disc,total,cost:Math.round(qty*p.avg)}}
  const upd=()=>{const v=calc(),ok=v.qty>0&&v.price>=0&&v.disc>=0;$("#preview").innerHTML=ok?`<div class="split"><span>Total da venda</span><b class="val">${R(v.total)}</b></div><div class="split"><span class="sub">Lucro desta venda</span><b class="${v.total<v.cost?"neg":"pos"}">${R(v.total-v.cost)}</b></div>`:'<span class="sub">Informe quantidade e preço.</span>'};
  $("#panel form").oninput=upd;upd();
@@ -529,6 +530,28 @@ function adjust(id){const p=S.prods[id];
  form("Corrigir estoque",`<p class="sub" style="margin:0">O sistema mostra ${p.stock}. Informe quantas unidades você tem de verdade. A diferença para menos entra como perda (quebra, brinde, sumiço) e reduz o lucro.</p>${field("Quantidade real","qty",N_,Math.max(0,p.stock))}`,"Salvar contagem",f=>{
   const n=int(f.qty.value);if(isNaN(n))return fail("Informe um número inteiro.");const d=n-p.stock;if(!d)return done("Estoque já estava certo");if(!canWrite())return;
   addMove({type:"adj",pid:id,name:p.name,model:p.model,qty:d,loss:d<0?Math.round(-d*p.avg):0,date:today()});done("Estoque corrigido")})}
+function manualSale(){const all=Object.values(S.prods);
+ form("Venda manual",`<p class="sub" style="margin:0">Para vender um modelo ou sabor que não está no seu estoque. Não mexe no estoque. O lucro é o valor da venda menos o custo que você informar.</p>`+
+  field("Modelo","model",'list="mm" autocomplete="off" maxlength="80"')+listOf("mm",[...new Set(all.map(x=>x.model).filter(Boolean))])+
+  field("Sabor","flavor",'list="mf" autocomplete="off" maxlength="60"')+listOf("mf",[...new Set(all.map(x=>x.flavor))])+
+  `<div class="field"><span>Quantidade</span><div class="step"><button type="button" data-act="step" data-v="-1" aria-label="Diminuir">−</button><input id="f_qty" name="qty" ${N_} value="1" aria-label="Quantidade"><button type="button" data-act="step" data-v="1" aria-label="Aumentar">+</button></div></div>`+
+  `<div class="grid2">${field("Custo total pago (R$)","cost",M_)}${field("Valor total da venda (R$)","total",M_)}</div>`+
+  `<div class="field"><span>Pagamento</span><div class="chips">${PAY.map((x,i)=>`<button type="button" class="chip" data-act="pay" data-v="${x}" aria-pressed="${!i}">${x}</button>`).join("")}</div></div>`+
+  field("Cliente (opcional)","client",'autocomplete="off" maxlength="60"')+field("Data da venda","date",'type="date"',today())+`<div class="card" id="preview"></div>`,
+  "Registrar venda",f=>{
+   const model=f.model.value.trim(),flavor=f.flavor.value.trim(),qty=int(f.qty.value),cost=money(f.cost.value),total=money(f.total.value);
+   if(!model)return fail("Digite o modelo.");
+   if(!(qty>0))return fail("Informe a quantidade vendida.");
+   if(!(cost>=0))return fail("Informe quanto você pagou ao revendedor, por exemplo 80,00.");
+   if(!(total>0))return fail("Informe por quanto você vendeu, por exemplo 120,00.");
+   if(!f.date.value||f.date.value>today())return fail("Escolha uma data até hoje.");
+   if(!canWrite())return;
+   const pay=$("#panel [data-act=pay][aria-pressed=true]").dataset.v,name=flavor?model+" · "+flavor:model;
+   const r=addMove({type:"sale",manual:true,pid:null,name,model,flavor,qty,total,cost,pay,paid:pay!=="Fiado",client:f.client.value.trim(),date:f.date.value});
+   if(pay==='Pix'&&total>0){close();render();pixSheet(total,'Venda manual registrada. Cobre '+name)}else done(`Venda manual de ${R(total)} registrada. Lucro ${R(total-cost)}.`,()=>delMove(r.doc,r.id))});
+ const upd=()=>{const q=int($("#f_qty").value),c=money($("#f_cost").value),t=money($("#f_total").value),ok=q>0&&c>=0&&t>=0;
+  $("#preview").innerHTML=ok?`<div class="split"><span>Custo por unidade</span><b class="num">${R(c/q)}</b></div><div class="split"><span>Venda por unidade</span><b class="num">${R(t/q)}</b></div><div class="split"><span>Lucro desta venda</span><b class="val ${t<c?"neg":"pos"}">${R(t-c)}</b></div>`:'<span class="sub">Informe quantidade, custo total e valor da venda para ver o lucro.</span>'};
+ $("#panel form").oninput=upd;upd()}
 function expense(){form("Nova despesa",field("Descrição","desc",'autocomplete="off" placeholder="Frete, embalagem, anúncio…" maxlength="80"')+field("Valor (R$)","value",M_)+field("Data","date",'type="date"',today()),"Lançar despesa",f=>{
  const desc=f.desc.value.trim(),value=money(f.value.value);if(!desc)return fail("Descreva a despesa.");if(!(value>0))return fail("Informe o valor.");
  if(!f.date.value||f.date.value>today())return fail("Escolha uma data até hoje.");if(!canWrite())return;addMove({type:"exp",desc,value,date:f.date.value});done("Despesa lançada")})}
@@ -545,12 +568,133 @@ function moveSheet(doc,id){const x=docs()[doc]?.items[id];if(!x)return;const p=S
  const kind={sale:"Venda",buy:"Compra",exp:"Despesa",adj:"Ajuste de estoque"}[x.type];
  const lines=[["Data",dBR(x.date)],[x.type==="exp"?"Descrição":"Item",x.type==="exp"?x.desc:p?.name||x.name]];
  if(x.qty!=null)lines.push(["Quantidade",x.qty]);
- if(x.type==="sale")lines.push(["Total",R(x.total)],["Lucro",R(x.total-x.cost)],["Pagamento",x.pay+(x.paid?"":" (a receber)")],["Cliente",x.client||"—"]);
+ if(x.type==="sale")lines.push(["Origem",x.manual?"Venda manual":"Meu estoque"],["Total",R(x.total)],["Custo",R(x.cost)],["Lucro",R(x.total-x.cost)],["Pagamento",x.pay+(x.paid?"":" (a receber)")],["Cliente",x.client||"—"]);
  if(x.type==="buy")lines.push(["Custo total",R(buyV(x))],["Custo por unidade",R(buyV(x)/x.qty)]);
  if(x.type==="exp")lines.push(["Valor",R(x.value)]);
  sheet(kind,`<div class="stack">${x.type==="buy"?`<button class="btn pri full" data-act="editbuy" data-doc="${doc}" data-id="${id}">Corrigir compra</button>`:""}<div class="list">${lines.map(([a,b])=>`<div class="row"><span class="grow sub">${a}</span><b>${esc(b)}</b></div>`).join("")}</div>
+ ${x.type==="sale"&&x.total>0?`<button class="btn full" data-act="cobrar" data-doc="${doc}" data-id="${id}">Cobrar com Pix</button>`:""}
  ${x.type==="sale"&&!x.paid?`<button class="btn pri full" data-act="paid" data-doc="${doc}" data-id="${id}">Marcar como recebido</button>`:""}
  <button class="btn dan full" data-act="delmove" data-doc="${doc}" data-id="${id}">Excluir lançamento</button></div>`)}
+
+/* ---------- QR Code (modo byte, correção M) e Pix copia e cola ---------- */
+const QR=(()=>{
+ const EXP=new Uint8Array(512),LOG=new Uint8Array(256);
+ {let x=1;for(let i=0;i<255;i++){EXP[i]=x;LOG[x]=i;x<<=1;if(x&256)x^=0x11d}for(let i=255;i<512;i++)EXP[i]=EXP[i-255]}
+ const mul=(a,b)=>a&&b?EXP[LOG[a]+LOG[b]]:0;
+ const gens={};
+ const gen=n=>{if(gens[n])return gens[n];let g=[1];for(let i=0;i<n;i++){const h=new Array(g.length+1).fill(0);for(let j=0;j<g.length;j++){h[j]^=g[j];h[j+1]^=mul(g[j],EXP[i])}g=h}return gens[n]=g};
+ const rs=(data,n)=>{const g=gen(n),r=new Array(n).fill(0);for(const d of data){const f=d^r[0];r.shift();r.push(0);for(let i=0;i<n;i++)r[i]^=mul(g[i+1],f)}return r};
+ /* nível M: [palavras de correção por bloco, [[blocos, palavras de dados]...]] */
+ const T=[null,[10,[[1,16]]],[16,[[1,28]]],[26,[[1,44]]],[18,[[2,32]]],[24,[[2,43]]],[16,[[4,27]]],[18,[[4,31]]],[22,[[2,38],[2,39]]],[22,[[3,36],[2,37]]],[26,[[4,43],[1,44]]],[30,[[1,50],[4,51]]],[22,[[6,36],[2,37]]]];
+ const AL=[null,[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58]];
+ const dataCap=v=>T[v][1].reduce((s,[n,d])=>s+n*d,0);
+ const bch=(d,g)=>{const dg=x=>{let n=0;while(x){n++;x>>>=1}return n};let r=d<<(dg(g)-1);while(dg(r)>=dg(g))r^=g<<(dg(r)-dg(g));return r};
+ const MASK=[(i,j)=>(i+j)%2==0,(i,j)=>i%2==0,(i,j)=>j%3==0,(i,j)=>(i+j)%3==0,(i,j)=>(Math.floor(i/2)+Math.floor(j/3))%2==0,(i,j)=>(i*j)%2+(i*j)%3==0,(i,j)=>((i*j)%2+(i*j)%3)%2==0,(i,j)=>((i*j)%3+(i+j)%2)%2==0];
+ function bytesFor(txt){return Array.from(new TextEncoder().encode(txt))}
+ function codewords(bytes,v){
+  const bits=[],put=(val,len)=>{for(let i=len-1;i>=0;i--)bits.push((val>>i)&1)};
+  put(4,4);put(bytes.length,v<=9?8:16);bytes.forEach(b=>put(b,8));
+  const cap=dataCap(v)*8;put(0,Math.min(4,cap-bits.length));while(bits.length%8)bits.push(0);
+  const cw=[];for(let i=0;i<bits.length;i+=8){let b=0;for(let j=0;j<8;j++)b=(b<<1)|bits[i+j];cw.push(b)}
+  for(let p=0;cw.length<dataCap(v);p++)cw.push(p%2?0x11:0xEC);
+  const [ec,groups]=T[v],blocks=[];let k=0;
+  for(const [n,d] of groups)for(let i=0;i<n;i++){const blk=cw.slice(k,k+d);k+=d;blocks.push({d:blk,e:rs(blk,ec)})}
+  const out=[],maxD=Math.max(...blocks.map(b=>b.d.length));
+  for(let i=0;i<maxD;i++)blocks.forEach(b=>{if(i<b.d.length)out.push(b.d[i])});
+  for(let i=0;i<ec;i++)blocks.forEach(b=>out.push(b.e[i]));
+  return out}
+ function build(cw,v,mask){
+  const n=17+4*v,m=Array.from({length:n},()=>new Array(n).fill(null));
+  const probe=(r0,c0)=>{for(let r=-1;r<=7;r++)for(let c=-1;c<=7;c++){const y=r0+r,x=c0+c;if(y<0||y>=n||x<0||x>=n)continue;m[y][x]=(r>=0&&r<=6&&(c==0||c==6))||(c>=0&&c<=6&&(r==0||r==6))||(r>=2&&r<=4&&c>=2&&c<=4)}};
+  probe(0,0);probe(n-7,0);probe(0,n-7);
+  const pos=AL[v];for(const r of pos)for(const c of pos){if(m[r][c]!==null)continue;for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++)m[r+y][c+x]=y==-2||y==2||x==-2||x==2||(y==0&&x==0)}
+  for(let i=8;i<n-8;i++){if(m[i][6]===null)m[i][6]=i%2==0;if(m[6][i]===null)m[6][i]=i%2==0}
+  const fd=mask,fbits=((fd<<10)|bch(fd,0x537))^0x5412,bit=i=>((fbits>>i)&1)==1,set=(x,y,b)=>{m[y][x]=b};
+  for(let i=0;i<=5;i++)set(8,i,bit(i));set(8,7,bit(6));set(8,8,bit(7));set(7,8,bit(8));for(let i=9;i<15;i++)set(14-i,8,bit(i));
+  for(let i=0;i<8;i++)set(n-1-i,8,bit(i));for(let i=8;i<15;i++)set(8,n-15+i,bit(i));set(8,n-8,true);
+  if(v>=7){const vb=(v<<12)|bch(v,0x1f25);for(let i=0;i<18;i++){const b=((vb>>i)&1)==1,x=n-11+i%3,y=Math.floor(i/3);set(x,y,b);set(y,x,b)}}
+  let inc=-1,row=n-1,bi=7,by=0;
+  for(let col=n-1;col>0;col-=2){if(col==6)col--;for(;;){for(let c=0;c<2;c++){if(m[row][col-c]===null){let d=false;if(by<cw.length)d=((cw[by]>>>bi)&1)==1;if(MASK[mask](row,col-c))d=!d;m[row][col-c]=d;bi--;if(bi==-1){by++;bi=7}}}row+=inc;if(row<0||row>=n){row-=inc;inc=-inc;break}}}
+  return m}
+ function penalty(m){
+  const n=m.length;let p=0;
+  for(let a=0;a<n;a++)for(const horiz of [true,false]){let run=1,prev=null;for(let b=0;b<n;b++){const x=horiz?m[a][b]:m[b][a];if(x===prev){run++;if(run==5)p+=3;else if(run>5)p++}else{run=1;prev=x}}}
+  for(let r=0;r<n-1;r++)for(let c=0;c<n-1;c++){const x=m[r][c];if(x===m[r][c+1]&&x===m[r+1][c]&&x===m[r+1][c+1])p+=3}
+  const A=[1,0,1,1,1,0,1,0,0,0,0],B=[0,0,0,0,1,0,1,1,1,0,1];
+  for(let a=0;a<n;a++)for(let b=0;b+10<n;b++){let h1=true,h2=true,v1=true,v2=true;for(let k=0;k<11;k++){const h=m[a][b+k]?1:0,v=m[b+k][a]?1:0;if(h!==A[k])h1=false;if(h!==B[k])h2=false;if(v!==A[k])v1=false;if(v!==B[k])v2=false}p+=40*(h1+h2+v1+v2)}
+  let dark=0;for(const r of m)for(const x of r)if(x)dark++;
+  p+=10*Math.floor(Math.abs(dark*100/(n*n)-50)/5);return p}
+ function make(text){
+  const bytes=bytesFor(text);let v=1;
+  for(;v<=12;v++){const need=4+(v<=9?8:16)+bytes.length*8;if(need<=dataCap(v)*8)break}
+  if(v>12)throw new Error("texto grande demais para o QR Code");
+  const cw=codewords(bytes,v);let best=null,bp=1e9;
+  for(let k=0;k<8;k++){const m=build(cw,v,k),p=penalty(m);if(p<bp){bp=p;best=m}}
+  return best}
+ return{make}})();
+const noAcc=s=>String(s).normalize("NFD").replace(/[̀-ͯ]/g,"");
+const pixClean=(s,n)=>noAcc(s).toUpperCase().replace(/[^A-Z0-9 ]/g," ").replace(/\s+/g," ").trim().slice(0,n);
+function crc16(str){let c=0xFFFF;for(let i=0;i<str.length;i++){c^=str.charCodeAt(i)<<8;for(let j=0;j<8;j++)c=(c&0x8000)?((c<<1)^0x1021):(c<<1);c&=0xFFFF}return c.toString(16).toUpperCase().padStart(4,"0")}
+const tlv=(id,v)=>id+String(v.length).padStart(2,"0")+v;
+function pixPayload({key,name,city,amount}){
+ let p=tlv("00","01")+tlv("01","11")+tlv("26",tlv("00","br.gov.bcb.pix")+tlv("01",key))+tlv("52","0000")+tlv("53","986")+(amount>0?tlv("54",(amount/100).toFixed(2)):"")+tlv("58","BR")+tlv("59",name)+tlv("60",city)+tlv("62",tlv("05","***"));
+ p+="6304";return p+crc16(p)}
+function normKey(type,raw){
+ if(type==="cpf"){const d=raw.replace(/\D/g,"");return d.length===11||d.length===14?d:""}
+ if(type==="tel"){const d=raw.replace(/\D/g,"");if(raw.trim().startsWith("+"))return d.length>=12&&d.length<=13?"+"+d:"";if(d.length===10||d.length===11)return"+55"+d;if((d.length===12||d.length===13)&&d.startsWith("55"))return"+"+d;return""}
+ if(type==="email")return/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(raw)?raw.toLowerCase():"";
+ return/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw)?raw.toLowerCase():""}
+function qrSvg(text){const m=QR.make(text),n=m.length,q=4;let d="";for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(m[r][c])d+=`M${c+q} ${r+q}h1v1h-1z`;
+ return`<svg viewBox="0 0 ${n+2*q} ${n+2*q}" shape-rendering="crispEdges" role="img" aria-label="QR Code Pix"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`}
+
+/* ---------- Pix ---------- */
+const PIXT={cpf:"CPF/CNPJ",tel:"Telefone",email:"E-mail",rand:"Aleatória"};
+const pixCfg=()=>{const p=docs().pix;return p&&p.key&&p.name&&p.city?p:null};
+let pixCtx=null,pixBlob=null;
+function pixCode(){const c=pixCfg();return pixPayload({key:c.key,name:c.name,city:c.city,amount:pixCtx.amount})}
+function pixText(){const c=pixCfg();return`Pix para pagamento\nValor: ${R(pixCtx.amount)}\nChave Pix (${PIXT[c.type]||"chave"}): ${c.key}\nRecebedor: ${c.name}\n\nPix copia e cola:\n${pixCode()}`}
+function pixConfig(after){const c=docs().pix||{type:"cpf",key:"",name:"",city:""};
+ form("Configurar Pix",`<p class="sub" style="margin:0">Informe a chave que vai receber. Fica salva neste aparelho e no backup.</p>
+  <div class="field"><span>Tipo da chave</span><div class="chips">${Object.entries(PIXT).map(([k,l])=>`<button type="button" class="chip" data-act="ktype" data-v="${k}" aria-pressed="${k===c.type}">${l}</button>`).join("")}</div></div>
+  ${field("Chave Pix","key",'autocomplete="off" autocapitalize="off" maxlength="80"',c.key)}
+  ${field("Nome do recebedor (até 25 letras)","name",'autocomplete="off" maxlength="25"',c.name)}
+  ${field("Cidade (até 15 letras)","city",'autocomplete="off" maxlength="15"',c.city)}`,"Salvar Pix",f=>{
+  const type=$("#panel [data-act=ktype][aria-pressed=true]").dataset.v,key=normKey(type,f.key.value.trim());
+  if(!key)return fail({cpf:"CPF com 11 números ou CNPJ com 14.",tel:"Telefone com DDD, por exemplo 91 98888-7777.",email:"E-mail inválido.",rand:"Cole a chave aleatória completa (32 letras e números com traços)."}[type]);
+  const name=pixClean(f.name.value,25),city=pixClean(f.city.value,15);
+  if(!name)return fail("Informe o nome do recebedor.");if(!city)return fail("Informe a cidade.");
+  if(!canWrite())return;write("pix",{type,key,name,city});
+  if(after){close();render();after()}else done("Pix configurado")})}
+function pixSheet(amount,label){pixCtx={amount,label:label||""};
+ if(!pixCfg())return pixConfig(()=>pixSheet(amount,label));
+ const c=pixCfg(),code=pixCode();let svg;
+ try{svg=qrSvg(code)}catch(e){return toast("Não foi possível gerar o QR Code.")}
+ pixBlob=null;
+ sheet("Cobrar com Pix",`<div class="stack"><div style="text-align:center"><div class="sub">${esc(label||"Valor a receber")}</div><div class="val" style="font-size:34px;font-weight:800">${R(amount)}</div></div>
+  <div class="qr">${svg}</div>
+  <div class="sub" style="text-align:center">${esc(c.name)} · ${esc(PIXT[c.type])}: ${esc(c.key)}</div>
+  <label class="field"><span>Pix copia e cola</span><textarea id="pixcode" readonly rows="4">${esc(code)}</textarea></label>
+  <button class="btn pri full" data-act="pixall">Copiar tudo para o cliente</button>
+  <button class="btn full" data-act="pixshare">Enviar QR Code + código</button>
+  <button class="btn full" data-act="pixcopy">Copiar só o código</button>
+  <button class="btn full" data-act="pixcfg">Alterar chave Pix</button></div>`);
+ pixImage().then(b=>pixBlob=b).catch(()=>{})}
+function pixImage(){return new Promise((res,rej)=>{const c=pixCfg(),m=QR.make(pixCode()),n=m.length,W=720,pad=40,q=W-2*pad,cell=Math.floor(q/n),qs=cell*n,H=qs+330,cv=document.createElement("canvas");cv.width=W;cv.height=H;const x=cv.getContext("2d");
+ x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#000";x.textAlign="center";
+ x.font="600 30px system-ui,sans-serif";x.fillText("Pagamento via Pix",W/2,64);
+ x.font="800 64px system-ui,sans-serif";x.fillText(R(pixCtx.amount),W/2,142);
+ const ox=Math.floor((W-qs)/2),oy=170;for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(m[r][k])x.fillRect(ox+k*cell,oy+r*cell,cell,cell);
+ x.font="500 26px system-ui,sans-serif";x.fillText(c.name,W/2,oy+qs+50);
+ x.font="500 22px system-ui,sans-serif";x.fillStyle="#444";x.fillText("Aponte a câmera ou use o Pix copia e cola",W/2,oy+qs+90);
+ cv.toBlob(b=>b?res(b):rej(),"image/png")})}
+async function pixCopy(text,ok){const t=$("#pixcode");try{await navigator.clipboard.writeText(text);toast(ok)}catch(e){let done_=false;try{const a=document.createElement("textarea");a.value=text;a.style.cssText="position:fixed;opacity:0";document.body.append(a);a.select();done_=document.execCommand("copy");a.remove()}catch(x){}
+ if(done_)toast(ok);else{t.select();t.setSelectionRange(0,99999);toast("Segure no código e toque em Copiar.")}}}
+async function pixShare(){
+ const blob=pixBlob||await pixImage().catch(()=>null);if(!blob)return toast("Não foi possível gerar a imagem.");
+ const file=new File([blob],"pix-"+R(pixCtx.amount).replace(/\D/g,"")+".png",{type:"image/png"});
+ try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],text:pixText()});return}}catch(e){if(e.name==="AbortError")return}
+ try{if(window.ClipboardItem&&navigator.clipboard?.write){await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);return toast("QR Code copiado como imagem. Cole na conversa.")}}catch(e){}
+ toast("Seu aparelho não deixa enviar a imagem daqui. Tire um print do QR Code.")}
 
 /* ---------- backup ---------- */
 async function saveFile(filename,text,type){
@@ -564,13 +708,13 @@ async function saveFile(filename,text,type){
 function csv(){const cell=v=>{let s=String(v??"");if(typeof v==="string"&&/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'},n=c=>c==null?"":mIn(c);
  const rows=[["Data","Tipo","Item ou descrição","Quantidade","Valor","Custo","Lucro","Pagamento","Recebido","Cliente"]];
  for(const x of S.moves){const name=x.type==="exp"?x.desc:S.prods[x.pid]?.name||x.name;
-  if(x.type==="sale")rows.push([dBR(x.date),"Venda",name,x.qty,n(x.total),n(x.cost),(x.total<x.cost?"-":"")+n(Math.abs(x.total-x.cost)),x.pay,x.paid?"Sim":"Não",x.client]);
+  if(x.type==="sale")rows.push([dBR(x.date),x.manual?"Venda manual":"Venda",name,x.qty,n(x.total),n(x.cost),(x.total<x.cost?"-":"")+n(Math.abs(x.total-x.cost)),x.pay,x.paid?"Sim":"Não",x.client]);
   else if(x.type==="buy")rows.push([dBR(x.date),"Compra",name,x.qty,n(buyV(x))]);
   else if(x.type==="exp")rows.push([dBR(x.date),"Despesa",name,"",n(x.value)]);
   else rows.push([dBR(x.date),"Ajuste",name,x.qty,"",n(x.loss)])}
  return"﻿"+rows.map(r=>r.map(cell).join(";")).join("\r\n")}
 function backup(){sheet("Backup e planilha",`<div class="stack"><p class="sub" style="margin:0">Guarde uma cópia de vez em quando. O arquivo de backup recupera tudo; a planilha abre no Excel ou Numbers.</p>
- <button class="btn pri full" data-act="export">Salvar backup</button><button class="btn full" data-act="csv">Baixar planilha (CSV)</button>
+ <button class="btn pri full" data-act="export">Salvar backup</button><button class="btn full" data-act="csv">Baixar planilha (CSV)</button><button class="btn full" data-act="pixcfg">Configurar chave Pix</button>
  <label class="field"><span>Restaurar backup (substitui os dados atuais)</span><input type="file" id="imp" accept=".json,application/json"></label></div>`);
  $("#imp").onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text()),d=validate(j);
    ask("Restaurar backup?",`Os dados atuais serão substituídos por ${Object.keys(d).filter(k=>k.startsWith("p_")).length} produto(s) do arquivo.`,"Substituir meus dados",()=>{
@@ -585,6 +729,7 @@ function validate(j){if(j?.app!=="modelos-sabores"||!j.docs)throw 0;const int_=N
     const need={sale:["qty","total","cost"],buy:["qty","unit"],exp:["value"],adj:["qty","loss"]}[x.type];if(!need||!need.every(f=>int_(x[f])))throw 0}
    out[k]={items:v.items}}
   else if(k==="cfg"){const ok=a=>Array.isArray(a)&&a.every(x=>typeof x==="string");if(!ok(v.models||[])||!Object.values(v.flavors||{}).every(ok))throw 0;out[k]={models:v.models||[],flavors:v.flavors||{},photos:Object.fromEntries(Object.entries(v.photos||{}).filter(([,x])=>typeof x==="string"&&x.startsWith("data:image/")&&x.length<200000))}}
+  else if(k==="pix"){if(!["cpf","tel","email","rand"].includes(v.type)||![v.key,v.name,v.city].every(x=>typeof x==="string"&&x.length<100))throw 0;out[k]={type:v.type,key:v.key,name:v.name,city:v.city}}
   else throw 0}
  return out}
 
@@ -603,10 +748,11 @@ document.addEventListener("click",e=>{
  const b=e.target.closest("[data-act]");if(!b||b.disabled)return;const{act,v,id,doc,m}=b.dataset;
  const A={
   tab(){tab=v;q="";filter="todos";ordMode=false;if(v==="historico"&&histType==="owed")histType="todos";render();scrollTo(0,0)},
-  close,new:()=>modelForm(),edit:()=>editFlavor(id),addflavor:()=>modelForm(m),copystock:copyStock,rmphoto(){mph="";$("#phrow").innerHTML='<span class="sub">A foto será removida ao salvar.</span>'},mtog(){openM.has(m)?openM.delete(m):openM.add(m);render()},ordtoggle(){ordMode=!ordMode;if(ordMode){q="";filter="todos"}render()},
+  close,new:()=>modelForm(),edit:()=>editFlavor(id),addflavor:()=>modelForm(m),copystock:copyStock,manual:manualSale,rmphoto(){mph="";$("#phrow").innerHTML='<span class="sub">A foto será removida ao salvar.</span>'},mtog(){openM.has(m)?openM.delete(m):openM.add(m);render()},ordtoggle(){ordMode=!ordMode;if(ordMode){q="";filter="todos"}render()},
   mup:()=>moveModel(m,-1),mdown:()=>moveModel(m,1),fup:()=>moveFlavor(id,-1),fdown:()=>moveFlavor(id,1),
   async copytxt(){const t=$("#cptxt");try{await navigator.clipboard.writeText(t.value);toast("Copiado. Cole no WhatsApp.")}catch(e){t.select();t.setSelectionRange(0,99999);let ok=false;try{ok=document.execCommand("copy")}catch(x){}toast(ok?"Copiado. Cole no WhatsApp.":"Segure no texto e toque em Copiar.")}},
-  editmodel:()=>editModel(m),
+  editmodel:()=>editModel(m),pixcfg:()=>pixConfig(pixCtx&&!$("#sheet").hidden&&$("#pixcode")?()=>pixSheet(pixCtx.amount,pixCtx.label):null),pixcopy:()=>pixCopy(pixCode(),"Código Pix copiado."),pixall:()=>pixCopy(pixText(),"Copiado. Cole na conversa do cliente."),pixshare:pixShare,
+  ktype(){b.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))},cobrar(){const x=docs()[doc]?.items[id];if(x)pixSheet(x.total,"Venda de "+(x.name||"produto"))},
   addrow(){$("#flv").insertAdjacentHTML("beforeend",flavorRow());$("#flv").lastElementChild.querySelector("input").focus();$("#panel form").dispatchEvent(new Event("input",{bubbles:true}))},
   delrow(){const r=b.closest("[data-row]");if(document.querySelectorAll("#panel [data-row]").length>1)r.remove();else r.querySelectorAll("input").forEach(i=>i.value="");$("#panel form").dispatchEvent(new Event("input",{bubbles:true}))},
   archmodel(){if(!canWrite())return;const on=v==="1";Object.values(S.prods).filter(x=>x.model===m).forEach(x=>write("p_"+x.id,prodDoc({...x,archived:on})));done(on?"Modelo arquivado":"Modelo reativado")},
