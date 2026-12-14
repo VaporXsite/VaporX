@@ -323,7 +323,8 @@ const V={
   <div class="split"><span class="sub">Investido: <b class="num">${R(a.invest)}</b></span><b class="num">${a.invest?Math.floor(a.back/a.invest*100)+"%":"—"}</b></div>
   <p style="margin:10px 0 0;font-weight:700" class="${diff>=0?"pos":""}">${diff>=0?`Investimento recuperado. Sobra de ${R(diff)}.`:`Faltam ${R(-diff)} para recuperar o investimento.`}</p>
   ${a.owed?`<p style="margin:6px 0 0"><button class="link" data-act="owed">A receber (fiado): ${R(a.owed)} ›</button></p>`:""}</section>
-  <div class="grid2" style="margin-top:10px">${kpi("Faturamento total",R(a.rev))}${kpi("Lucro total",R(a.profit),"",a.profit<0?"neg":"pos")}</div>
+  <h2>Lucro total</h2><div class="grid2">${kpi("Lucro já realizado",R(a.profit),`<div class="sub">sobre o que você já vendeu · ${R(a.rev)} vendidos</div>`,a.profit<0?"neg":"pos")}${kpi("Lucro com estoque completo",R(a.profit+stockP-stockC),'<div class="sub">se vender tudo que tem no estoque</div>',a.profit+stockP-stockC<0?"neg":"pos")}</div>
+  <p class="sub" style="margin:8px 2px 0">Falta vender ${R(stockP-stockC)} de lucro no estoque: custo ${R(stockC)}, venda ${R(stockP)}.</p>
   <h2>Estoque</h2><div class="grid2">${kpi("Unidades",stockU)}${kpi("Sabores para repor",lows.length)}${kpi("Valor no custo",R(stockC))}${kpi("Valor de venda",R(stockP))}</div>
   ${list.length?`<div class="list" style="margin-top:10px">${Object.values(sm).sort((a,b)=>b.u-a.u).map(o=>`<div class="row"><span class="grow"><span class="name">${esc(o.name)}</span><br><span class="sub">${o.n} sabor${o.n>1?"es":""} · custo ${R(o.v)}</span></span><b class="num">${o.u} un</b></div>`).join("")}</div>`:""}
   ${lows.length?`<div style="margin-top:10px">${prodRows(lows)}</div>`:""}
