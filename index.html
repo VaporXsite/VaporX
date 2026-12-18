@@ -97,7 +97,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .arrow{width:48px;padding:8px 0;font-size:16px}
 .chk{display:flex;gap:12px;align-items:center;font-weight:600;min-height:44px}
 .chk input{-webkit-appearance:auto;appearance:auto;width:24px;height:24px;min-height:0;padding:0;flex:none;accent-color:var(--acc)}
-  .qr{background:#fff;border-radius:14px;padding:8px;width:100%;max-width:300px;margin:0 auto}.qr svg{display:block;width:100%;height:auto}
+
 textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;font:15px/1.5 var(--f);color:inherit;resize:vertical}
 .mhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 2px 8px}
 .mhead .name{font:800 17px var(--fd)}
@@ -267,7 +267,7 @@ function moveRow(x){const p=S.prods[x.pid],n=esc(p?.name||x.name||"");let t,s,v,
  else{t=n;s=`Ajuste de estoque · ${x.qty>0?"+":""}${x.qty} un`;v=x.loss?"−"+R(x.loss):"";c="neg"}
  return`<div class="row"><button class="hit" data-act="move" data-doc="${x.doc}" data-id="${x.id}"><span class="grow"><span class="name">${t}</span><br><span class="sub">${dBR(x.date)} · ${s}</span></span><b class="num ${c}">${v}</b></button></div>`}
 const PERIODS=[["hoje","Hoje"],["7d","7 dias"],["mes","Este mês"],["ant","Mês passado"],["ano","Ano"],["tudo","Todo o período"]];
-let per="mes",metric="rev",pickBar=null;
+let per="hoje",metric="rev",pickBar=null;
 const addD=(d,n)=>{const[y,m,dd]=d.split("-").map(Number),x=new Date(y,m-1,dd+n);return x.getFullYear()+"-"+pad(x.getMonth()+1)+"-"+pad(x.getDate())};
 const range=(f,t)=>{const l=[];for(let d=f;d<=t;d=addD(d,1))l.push(d);return l};
 const lastDay=m=>addD(addM(m,1)+"-01",-1);
@@ -576,125 +576,35 @@ function moveSheet(doc,id){const x=docs()[doc]?.items[id];if(!x)return;const p=S
  ${x.type==="sale"&&!x.paid?`<button class="btn pri full" data-act="paid" data-doc="${doc}" data-id="${id}">Marcar como recebido</button>`:""}
  <button class="btn dan full" data-act="delmove" data-doc="${doc}" data-id="${id}">Excluir lançamento</button></div>`)}
 
-/* ---------- QR Code (modo byte, correção M) e Pix copia e cola ---------- */
-const QR=(()=>{
- const EXP=new Uint8Array(512),LOG=new Uint8Array(256);
- {let x=1;for(let i=0;i<255;i++){EXP[i]=x;LOG[x]=i;x<<=1;if(x&256)x^=0x11d}for(let i=255;i<512;i++)EXP[i]=EXP[i-255]}
- const mul=(a,b)=>a&&b?EXP[LOG[a]+LOG[b]]:0;
- const gens={};
- const gen=n=>{if(gens[n])return gens[n];let g=[1];for(let i=0;i<n;i++){const h=new Array(g.length+1).fill(0);for(let j=0;j<g.length;j++){h[j]^=g[j];h[j+1]^=mul(g[j],EXP[i])}g=h}return gens[n]=g};
- const rs=(data,n)=>{const g=gen(n),r=new Array(n).fill(0);for(const d of data){const f=d^r[0];r.shift();r.push(0);for(let i=0;i<n;i++)r[i]^=mul(g[i+1],f)}return r};
- /* nível M: [palavras de correção por bloco, [[blocos, palavras de dados]...]] */
- const T=[null,[10,[[1,16]]],[16,[[1,28]]],[26,[[1,44]]],[18,[[2,32]]],[24,[[2,43]]],[16,[[4,27]]],[18,[[4,31]]],[22,[[2,38],[2,39]]],[22,[[3,36],[2,37]]],[26,[[4,43],[1,44]]],[30,[[1,50],[4,51]]],[22,[[6,36],[2,37]]]];
- const AL=[null,[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58]];
- const dataCap=v=>T[v][1].reduce((s,[n,d])=>s+n*d,0);
- const bch=(d,g)=>{const dg=x=>{let n=0;while(x){n++;x>>>=1}return n};let r=d<<(dg(g)-1);while(dg(r)>=dg(g))r^=g<<(dg(r)-dg(g));return r};
- const MASK=[(i,j)=>(i+j)%2==0,(i,j)=>i%2==0,(i,j)=>j%3==0,(i,j)=>(i+j)%3==0,(i,j)=>(Math.floor(i/2)+Math.floor(j/3))%2==0,(i,j)=>(i*j)%2+(i*j)%3==0,(i,j)=>((i*j)%2+(i*j)%3)%2==0,(i,j)=>((i*j)%3+(i+j)%2)%2==0];
- function bytesFor(txt){return Array.from(new TextEncoder().encode(txt))}
- function codewords(bytes,v){
-  const bits=[],put=(val,len)=>{for(let i=len-1;i>=0;i--)bits.push((val>>i)&1)};
-  put(4,4);put(bytes.length,v<=9?8:16);bytes.forEach(b=>put(b,8));
-  const cap=dataCap(v)*8;put(0,Math.min(4,cap-bits.length));while(bits.length%8)bits.push(0);
-  const cw=[];for(let i=0;i<bits.length;i+=8){let b=0;for(let j=0;j<8;j++)b=(b<<1)|bits[i+j];cw.push(b)}
-  for(let p=0;cw.length<dataCap(v);p++)cw.push(p%2?0x11:0xEC);
-  const [ec,groups]=T[v],blocks=[];let k=0;
-  for(const [n,d] of groups)for(let i=0;i<n;i++){const blk=cw.slice(k,k+d);k+=d;blocks.push({d:blk,e:rs(blk,ec)})}
-  const out=[],maxD=Math.max(...blocks.map(b=>b.d.length));
-  for(let i=0;i<maxD;i++)blocks.forEach(b=>{if(i<b.d.length)out.push(b.d[i])});
-  for(let i=0;i<ec;i++)blocks.forEach(b=>out.push(b.e[i]));
-  return out}
- function build(cw,v,mask){
-  const n=17+4*v,m=Array.from({length:n},()=>new Array(n).fill(null));
-  const probe=(r0,c0)=>{for(let r=-1;r<=7;r++)for(let c=-1;c<=7;c++){const y=r0+r,x=c0+c;if(y<0||y>=n||x<0||x>=n)continue;m[y][x]=(r>=0&&r<=6&&(c==0||c==6))||(c>=0&&c<=6&&(r==0||r==6))||(r>=2&&r<=4&&c>=2&&c<=4)}};
-  probe(0,0);probe(n-7,0);probe(0,n-7);
-  const pos=AL[v];for(const r of pos)for(const c of pos){if(m[r][c]!==null)continue;for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++)m[r+y][c+x]=y==-2||y==2||x==-2||x==2||(y==0&&x==0)}
-  for(let i=8;i<n-8;i++){if(m[i][6]===null)m[i][6]=i%2==0;if(m[6][i]===null)m[6][i]=i%2==0}
-  const fd=mask,fbits=((fd<<10)|bch(fd,0x537))^0x5412,bit=i=>((fbits>>i)&1)==1,set=(x,y,b)=>{m[y][x]=b};
-  for(let i=0;i<=5;i++)set(8,i,bit(i));set(8,7,bit(6));set(8,8,bit(7));set(7,8,bit(8));for(let i=9;i<15;i++)set(14-i,8,bit(i));
-  for(let i=0;i<8;i++)set(n-1-i,8,bit(i));for(let i=8;i<15;i++)set(8,n-15+i,bit(i));set(8,n-8,true);
-  if(v>=7){const vb=(v<<12)|bch(v,0x1f25);for(let i=0;i<18;i++){const b=((vb>>i)&1)==1,x=n-11+i%3,y=Math.floor(i/3);set(x,y,b);set(y,x,b)}}
-  let inc=-1,row=n-1,bi=7,by=0;
-  for(let col=n-1;col>0;col-=2){if(col==6)col--;for(;;){for(let c=0;c<2;c++){if(m[row][col-c]===null){let d=false;if(by<cw.length)d=((cw[by]>>>bi)&1)==1;if(MASK[mask](row,col-c))d=!d;m[row][col-c]=d;bi--;if(bi==-1){by++;bi=7}}}row+=inc;if(row<0||row>=n){row-=inc;inc=-inc;break}}}
-  return m}
- function penalty(m){
-  const n=m.length;let p=0;
-  for(let a=0;a<n;a++)for(const horiz of [true,false]){let run=1,prev=null;for(let b=0;b<n;b++){const x=horiz?m[a][b]:m[b][a];if(x===prev){run++;if(run==5)p+=3;else if(run>5)p++}else{run=1;prev=x}}}
-  for(let r=0;r<n-1;r++)for(let c=0;c<n-1;c++){const x=m[r][c];if(x===m[r][c+1]&&x===m[r+1][c]&&x===m[r+1][c+1])p+=3}
-  const A=[1,0,1,1,1,0,1,0,0,0,0],B=[0,0,0,0,1,0,1,1,1,0,1];
-  for(let a=0;a<n;a++)for(let b=0;b+10<n;b++){let h1=true,h2=true,v1=true,v2=true;for(let k=0;k<11;k++){const h=m[a][b+k]?1:0,v=m[b+k][a]?1:0;if(h!==A[k])h1=false;if(h!==B[k])h2=false;if(v!==A[k])v1=false;if(v!==B[k])v2=false}p+=40*(h1+h2+v1+v2)}
-  let dark=0;for(const r of m)for(const x of r)if(x)dark++;
-  p+=10*Math.floor(Math.abs(dark*100/(n*n)-50)/5);return p}
- function make(text){
-  const bytes=bytesFor(text);let v=1;
-  for(;v<=12;v++){const need=4+(v<=9?8:16)+bytes.length*8;if(need<=dataCap(v)*8)break}
-  if(v>12)throw new Error("texto grande demais para o QR Code");
-  const cw=codewords(bytes,v);let best=null,bp=1e9;
-  for(let k=0;k<8;k++){const m=build(cw,v,k),p=penalty(m);if(p<bp){bp=p;best=m}}
-  return best}
- return{make}})();
-const noAcc=s=>String(s).normalize("NFD").replace(/[̀-ͯ]/g,"");
-const pixClean=(s,n)=>noAcc(s).toUpperCase().replace(/[^A-Z0-9 ]/g," ").replace(/\s+/g," ").trim().slice(0,n);
-function crc16(str){let c=0xFFFF;for(let i=0;i<str.length;i++){c^=str.charCodeAt(i)<<8;for(let j=0;j<8;j++)c=(c&0x8000)?((c<<1)^0x1021):(c<<1);c&=0xFFFF}return c.toString(16).toUpperCase().padStart(4,"0")}
-const tlv=(id,v)=>id+String(v.length).padStart(2,"0")+v;
-function pixPayload({key,name,city,amount}){
- let p=tlv("00","01")+tlv("01","11")+tlv("26",tlv("00","br.gov.bcb.pix")+tlv("01",key))+tlv("52","0000")+tlv("53","986")+(amount>0?tlv("54",(amount/100).toFixed(2)):"")+tlv("58","BR")+tlv("59",name)+tlv("60",city)+tlv("62",tlv("05","***"));
- p+="6304";return p+crc16(p)}
+/* ---------- Pix (mensagem de cobrança) ---------- */
 function normKey(type,raw){
  if(type==="cpf"){const d=raw.replace(/\D/g,"");return d.length===11||d.length===14?d:""}
  if(type==="tel"){const d=raw.replace(/\D/g,"");if(raw.trim().startsWith("+"))return d.length>=12&&d.length<=13?"+"+d:"";if(d.length===10||d.length===11)return"+55"+d;if((d.length===12||d.length===13)&&d.startsWith("55"))return"+"+d;return""}
  if(type==="email")return/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(raw)?raw.toLowerCase():"";
  return/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw)?raw.toLowerCase():""}
-function qrSvg(text){const m=QR.make(text),n=m.length,q=4;let d="";for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(m[r][c])d+=`M${c+q} ${r+q}h1v1h-1z`;
- return`<svg viewBox="0 0 ${n+2*q} ${n+2*q}" shape-rendering="crispEdges" role="img" aria-label="QR Code Pix"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`}
-
-/* ---------- Pix ---------- */
 const PIXT={cpf:"CPF/CNPJ",tel:"Telefone",email:"E-mail",rand:"Aleatória"};
-const pixCfg=()=>{const p=docs().pix;return p&&p.key&&p.name&&p.city?p:null};
-let pixCtx=null,pixBlob=null;
-function pixCode(){const c=pixCfg();return pixPayload({key:c.key,name:c.name,city:c.city,amount:pixCtx.amount})}
-function pixText(){const c=pixCfg();return`Pix para pagamento\nValor: ${R(pixCtx.amount)}\nChave Pix (${PIXT[c.type]||"chave"}): ${c.key}\nRecebedor: ${c.name}\n\nPix copia e cola:\n${pixCode()}`}
-function pixConfig(after){const c=docs().pix||{type:"cpf",key:"",name:"",city:""};
- form("Configurar Pix",`<p class="sub" style="margin:0">Informe a chave que vai receber. Fica salva neste aparelho e no backup.</p>
+const pixCfg=()=>{const p=docs().pix;return p&&p.key?p:null};
+let pixCtx=null;
+function pixText(){const c=pixCfg(),v=(pixCtx.amount/100).toFixed(2).replace(".",",")+" R$",h=c.holder??"Raquel Cardoso Marques",bk=c.bank??"Wise";
+ return`🏦 *Valor ${v}*\n\n${h?"Titular do Pix: "+h+"\n":""}${bk?"Banco: "+bk+"\n":""}\n🔑 *Chave Pix:*\n${c.key}`}
+function pixConfig(after){const c=docs().pix||{type:"email",key:"",holder:"Raquel Cardoso Marques",bank:"Wise"};
+ form("Configurar Pix",`<p class="sub" style="margin:0">Estes dados aparecem na mensagem que você copia para o cliente.</p>
   <div class="field"><span>Tipo da chave</span><div class="chips">${Object.entries(PIXT).map(([k,l])=>`<button type="button" class="chip" data-act="ktype" data-v="${k}" aria-pressed="${k===c.type}">${l}</button>`).join("")}</div></div>
   ${field("Chave Pix","key",'autocomplete="off" autocapitalize="off" maxlength="80"',c.key)}
-  ${field("Nome do recebedor (até 25 letras)","name",'autocomplete="off" maxlength="25"',c.name)}
-  ${field("Cidade (até 15 letras)","city",'autocomplete="off" maxlength="15"',c.city)}`,"Salvar Pix",f=>{
+  ${field("Titular do Pix","holder",'autocomplete="off" maxlength="60"',c.holder??"Raquel Cardoso Marques")}
+  ${field("Banco","bank",'autocomplete="off" maxlength="40"',c.bank??"Wise")}`,"Salvar",f=>{
   const type=$("#panel [data-act=ktype][aria-pressed=true]").dataset.v,key=normKey(type,f.key.value.trim());
-  if(!key)return fail({cpf:"CPF com 11 números ou CNPJ com 14.",tel:"Telefone com DDD, por exemplo 91 98888-7777.",email:"E-mail inválido.",rand:"Cole a chave aleatória completa (32 letras e números com traços)."}[type]);
-  const name=pixClean(f.name.value,25),city=pixClean(f.city.value,15);
-  if(!name)return fail("Informe o nome do recebedor.");if(!city)return fail("Informe a cidade.");
-  if(!canWrite())return;write("pix",{type,key,name,city});
+  if(!key)return fail({cpf:"CPF com 11 números ou CNPJ com 14.",tel:"Telefone com DDD, por exemplo 91 98888-7777.",email:"E-mail inválido.",rand:"Cole a chave aleatória completa."}[type]);
+  if(!canWrite())return;write("pix",{type,key,holder:f.holder.value.trim(),bank:f.bank.value.trim()});
   if(after){close();render();after()}else done("Pix configurado")})}
 function pixSheet(amount,label){pixCtx={amount,label:label||""};
  if(!pixCfg())return pixConfig(()=>pixSheet(amount,label));
- const c=pixCfg(),code=pixCode();let svg;
- try{svg=qrSvg(code)}catch(e){return toast("Não foi possível gerar o QR Code.")}
- pixBlob=null;
- sheet("Cobrar com Pix",`<div class="stack"><div style="text-align:center"><div class="sub">${esc(label||"Valor a receber")}</div><div class="val" style="font-size:34px;font-weight:800">${R(amount)}</div></div>
-  <div class="qr">${svg}</div>
-  <div class="sub" style="text-align:center">${esc(c.name)} · ${esc(PIXT[c.type])}: ${esc(c.key)}</div>
-  <label class="field"><span>Pix copia e cola</span><textarea id="pixcode" readonly rows="4">${esc(code)}</textarea></label>
-  <button class="btn pri full" data-act="pixall">Copiar tudo para o cliente</button>
-  <button class="btn full" data-act="pixshare">Enviar QR Code + código</button>
-  <button class="btn full" data-act="pixcopy">Copiar só o código</button>
-  <button class="btn full" data-act="pixcfg">Alterar chave Pix</button></div>`);
- pixImage().then(b=>pixBlob=b).catch(()=>{})}
-function pixImage(){return new Promise((res,rej)=>{const c=pixCfg(),m=QR.make(pixCode()),n=m.length,W=720,pad=40,q=W-2*pad,cell=Math.floor(q/n),qs=cell*n,H=qs+330,cv=document.createElement("canvas");cv.width=W;cv.height=H;const x=cv.getContext("2d");
- x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#000";x.textAlign="center";
- x.font="600 30px system-ui,sans-serif";x.fillText("Pagamento via Pix",W/2,64);
- x.font="800 64px system-ui,sans-serif";x.fillText(R(pixCtx.amount),W/2,142);
- const ox=Math.floor((W-qs)/2),oy=170;for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(m[r][k])x.fillRect(ox+k*cell,oy+r*cell,cell,cell);
- x.font="500 26px system-ui,sans-serif";x.fillText(c.name,W/2,oy+qs+50);
- x.font="500 22px system-ui,sans-serif";x.fillStyle="#444";x.fillText("Aponte a câmera ou use o Pix copia e cola",W/2,oy+qs+90);
- cv.toBlob(b=>b?res(b):rej(),"image/png")})}
-async function pixCopy(text,ok){const t=$("#pixcode");try{await navigator.clipboard.writeText(text);toast(ok)}catch(e){let done_=false;try{const a=document.createElement("textarea");a.value=text;a.style.cssText="position:fixed;opacity:0";document.body.append(a);a.select();done_=document.execCommand("copy");a.remove()}catch(x){}
- if(done_)toast(ok);else{t.select();t.setSelectionRange(0,99999);toast("Segure no código e toque em Copiar.")}}}
-async function pixShare(){
- const blob=pixBlob||await pixImage().catch(()=>null);if(!blob)return toast("Não foi possível gerar a imagem.");
- const file=new File([blob],"pix-"+R(pixCtx.amount).replace(/\D/g,"")+".png",{type:"image/png"});
- try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],text:pixText()});return}}catch(e){if(e.name==="AbortError")return}
- try{if(window.ClipboardItem&&navigator.clipboard?.write){await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);return toast("QR Code copiado como imagem. Cole na conversa.")}}catch(e){}
- toast("Seu aparelho não deixa enviar a imagem daqui. Tire um print do QR Code.")}
+ sheet("Cobrar com Pix",`<div class="stack"><div class="sub" style="text-align:center">${esc(label||"")}</div>
+  <label class="field"><span>Mensagem para o cliente</span><textarea id="pixcode" readonly rows="8">${esc(pixText())}</textarea></label>
+  <button class="btn pri full" data-act="pixall">Copiar mensagem</button>
+  <button class="btn full" data-act="pixcfg">Alterar chave Pix</button></div>`)}
+async function pixCopy(text,ok){const t=$("#pixcode");try{await navigator.clipboard.writeText(text);toast(ok)}catch(e){let d=false;try{const a=document.createElement("textarea");a.value=text;a.style.cssText="position:fixed;opacity:0";document.body.append(a);a.select();d=document.execCommand("copy");a.remove()}catch(x){}
+ if(d)toast(ok);else{t.select();t.setSelectionRange(0,99999);toast("Segure no texto e toque em Copiar.")}}}
 
 /* ---------- backup ---------- */
 async function saveFile(filename,text,type){
@@ -729,7 +639,7 @@ function validate(j){if(j?.app!=="modelos-sabores"||!j.docs)throw 0;const int_=N
     const need={sale:["qty","total","cost"],buy:["qty","unit"],exp:["value"],adj:["qty","loss"]}[x.type];if(!need||!need.every(f=>int_(x[f])))throw 0}
    out[k]={items:v.items}}
   else if(k==="cfg"){const ok=a=>Array.isArray(a)&&a.every(x=>typeof x==="string");if(!ok(v.models||[])||!Object.values(v.flavors||{}).every(ok))throw 0;out[k]={models:v.models||[],flavors:v.flavors||{},photos:Object.fromEntries(Object.entries(v.photos||{}).filter(([,x])=>typeof x==="string"&&x.startsWith("data:image/")&&x.length<200000))}}
-  else if(k==="pix"){if(!["cpf","tel","email","rand"].includes(v.type)||![v.key,v.name,v.city].every(x=>typeof x==="string"&&x.length<100))throw 0;out[k]={type:v.type,key:v.key,name:v.name,city:v.city}}
+  else if(k==="pix"){if(!["cpf","tel","email","rand"].includes(v.type)||typeof v.key!=="string"||v.key.length>100)throw 0;out[k]={type:v.type,key:v.key,...(typeof v.holder==="string"?{holder:v.holder.slice(0,60)}:{}),...(typeof v.bank==="string"?{bank:v.bank.slice(0,40)}:{})}}
   else throw 0}
  return out}
 
@@ -751,7 +661,7 @@ document.addEventListener("click",e=>{
   close,new:()=>modelForm(),edit:()=>editFlavor(id),addflavor:()=>modelForm(m),copystock:copyStock,manual:manualSale,rmphoto(){mph="";$("#phrow").innerHTML='<span class="sub">A foto será removida ao salvar.</span>'},mtog(){openM.has(m)?openM.delete(m):openM.add(m);render()},ordtoggle(){ordMode=!ordMode;if(ordMode){q="";filter="todos"}render()},
   mup:()=>moveModel(m,-1),mdown:()=>moveModel(m,1),fup:()=>moveFlavor(id,-1),fdown:()=>moveFlavor(id,1),
   async copytxt(){const t=$("#cptxt");try{await navigator.clipboard.writeText(t.value);toast("Copiado. Cole no WhatsApp.")}catch(e){t.select();t.setSelectionRange(0,99999);let ok=false;try{ok=document.execCommand("copy")}catch(x){}toast(ok?"Copiado. Cole no WhatsApp.":"Segure no texto e toque em Copiar.")}},
-  editmodel:()=>editModel(m),pixcfg:()=>pixConfig(pixCtx&&!$("#sheet").hidden&&$("#pixcode")?()=>pixSheet(pixCtx.amount,pixCtx.label):null),pixcopy:()=>pixCopy(pixCode(),"Código Pix copiado."),pixall:()=>pixCopy(pixText(),"Copiado. Cole na conversa do cliente."),pixshare:pixShare,
+  editmodel:()=>editModel(m),pixcfg:()=>pixConfig(pixCtx&&!$("#sheet").hidden&&$("#pixcode")?()=>pixSheet(pixCtx.amount,pixCtx.label):null),pixall:()=>pixCopy(pixText(),"Mensagem copiada. Cole na conversa."),
   ktype(){b.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))},cobrar(){const x=docs()[doc]?.items[id];if(x)pixSheet(x.total,"Venda de "+(x.name||"produto"))},
   addrow(){$("#flv").insertAdjacentHTML("beforeend",flavorRow());$("#flv").lastElementChild.querySelector("input").focus();$("#panel form").dispatchEvent(new Event("input",{bubbles:true}))},
   delrow(){const r=b.closest("[data-row]");if(document.querySelectorAll("#panel [data-row]").length>1)r.remove();else r.querySelectorAll("input").forEach(i=>i.value="");$("#panel form").dispatchEvent(new Event("input",{bubbles:true}))},
