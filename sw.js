@@ -1,4 +1,4 @@
-const C="sabores-v12",F=["./","index.html","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png","logo.png"];
+const C="sabores-v21",F=["./","index.html","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png","logo.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F)));self.skipWaiting()});
 self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch",e=>{const r=e.request;if(r.method!=="GET"||new URL(r.url).origin!==location.origin)return;
