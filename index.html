@@ -206,7 +206,7 @@ function compute(){
   else if(x.type==="exp"){m.exp+=x.value;all.invest+=x.value;m.profit-=x.value;all.profit-=x.value}
   else if(x.type==="adj"){if(p)p.stock+=x.qty;m.exp+=x.loss||0;m.profit-=x.loss||0;all.profit-=x.loss||0}
   else{m.rev+=x.total;m.cogs+=x.cost;m.units+=x.qty;m.n++;m.profit+=x.total-x.cost;all.rev+=x.total;all.profit+=x.total-x.cost;
-   if(x.paid)all.back+=x.total;else all.owed+=x.total;
+   if(x.paid)all.back+=x.total;else{all.back+=x.entry||0;all.owed+=x.total-(x.entry||0)}
    if(p){p.stock-=x.qty;p.sold+=x.qty}
    const kk=x.pid||"m:"+x.name,t=m.prods[kk]||(m.prods[kk]={name:p?.name||x.name,qty:0,rev:0,profit:0});t.qty+=x.qty;t.rev+=x.total;t.profit+=x.total-x.cost;
    m.pay[x.pay]=(m.pay[x.pay]||0)+x.total}}
@@ -222,17 +222,18 @@ const prodDoc=p=>({model:p.model||"",flavor:p.flavor||"",cat:p.cat||"",price:p.p
 
 /* ---------- Fiado ---------- */
 const digits=t=>String(t||"").replace(/\D/g,"");
-const fiadoFields=()=>`<div id="fiado" class="card stack" hidden><b>Dados do fiado</b>${field("Nome do cliente","fname",'autocomplete="off" maxlength="60"')}${field("Telefone (WhatsApp)","phone",'type="tel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="91 98888-7777"')}<div class="split"><span>Valor a receber</span><b class="num" id="fval">${R(0)}</b></div>${field("Dia do pagamento","due",'type="date"')}</div>`;
+const fiadoFields=()=>`<div id="fiado" class="card stack" hidden><b>Dados do fiado</b>${field("Nome do cliente","fname",'autocomplete="off" maxlength="60"')}${field("Telefone (WhatsApp)","phone",'type="tel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="91 98888-7777"')}${field("Entrada: quanto o cliente já pagou (opcional)","entry",'inputmode="decimal" autocomplete="off" placeholder="0,00"')}<div class="split"><span>Falta receber</span><b class="num" id="fval">${R(0)}</b></div>${field("Dia do pagamento","due",'type="date"')}</div>`;
 function fiadoVal(){const t=$("#f_total");if(t)return money(t.value)||0;const q=int($("#f_qty")?.value),p=money($("#f_price")?.value),d=$("#f_disc")?.value.trim()?money($("#f_disc").value):0;return Math.max(0,(q>0&&p>=0?q*p:0)-(d>=0?d:0))}
-function fiadoSync(){const on=$("#panel [data-act=pay][aria-pressed=true]")?.dataset.v==="Fiado",bx=$("#fiado");if(!bx)return;bx.hidden=!on;const c=$("#cli");if(c)c.hidden=on;$("#fval").textContent=R(fiadoVal())}
-function fiadoRead(f,date){const name=f.fname.value.trim(),ph=digits(f.phone.value),due=f.due.value;
+function fiadoSync(){const on=$("#panel [data-act=pay][aria-pressed=true]")?.dataset.v==="Fiado",bx=$("#fiado");if(!bx)return;bx.hidden=!on;const c=$("#cli");if(c)c.hidden=on;const e=$("#f_entry")?.value.trim()?money($("#f_entry").value):0;$("#fval").textContent=R(Math.max(0,fiadoVal()-(e>0?e:0)))}
+function fiadoRead(f,date,total){const en=f.entry.value.trim()?money(f.entry.value):0;if(!(en>=0))return{err:"Entrada inválida."};if(en>0&&en>=total)return{err:"A entrada precisa ser menor que o total da venda. Se já pagou tudo, escolha outra forma de pagamento."};
+ const name=f.fname.value.trim(),ph=digits(f.phone.value),due=f.due.value;
  if(!name)return{err:"Informe o nome do cliente do fiado."};if(ph.length<10||ph.length>13)return{err:"Informe o telefone com DDD, por exemplo 91 98888-7777."};
  if(!due)return{err:"Escolha o dia do pagamento."};if(due<date)return{err:"O dia do pagamento não pode ser antes da venda."};
- return{client:name,phone:ph,due}}
+ return{client:name,phone:ph,due,...(en>0?{entry:en}:{})}}
 document.addEventListener("input",()=>fiadoSync());
 const MSG0="Olá, {nome}! Tudo bem? Passando para lembrar do pagamento de {valor} ({produto}), combinado para {data}. Obrigado!";
 const msgTpl=()=>{const t=docs().msgs?.cobranca;return typeof t==="string"&&t.trim()?t:MSG0};
-const msgFill=(t,x)=>t.replace(/\{nome\}/g,(x.client||"").split(" ")[0]||"cliente").replace(/\{nome completo\}/g,x.client||"cliente").replace(/\{valor\}/g,R(x.total)).replace(/\{produto\}/g,x.name||"compra").replace(/\{data\}/g,x.due?dBR(x.due):"a data combinada");
+const msgFill=(t,x)=>t.replace(/\{nome\}/g,(x.client||"").split(" ")[0]||"cliente").replace(/\{nome completo\}/g,x.client||"cliente").replace(/\{valor\}/g,R(owedOf(x))).replace(/\{produto\}/g,x.name||"compra").replace(/\{data\}/g,x.due?dBR(x.due):"a data combinada");
 const waLink=x=>{let p=digits(x.phone);if(p.length<=11)p="55"+p;return"https://wa.me/"+p+"?text="+encodeURIComponent(msgFill(msgTpl(),x))};
 function msgEdit(){form("Mensagem de cobrança",`<p class="sub" style="margin:0">Use estes campos no texto, que o app troca pelos dados do cliente: <b>{nome}</b>, <b>{valor}</b>, <b>{produto}</b> e <b>{data}</b>.</p>
   <label class="field"><span>Mensagem</span><textarea id="f_t" name="t" rows="7" maxlength="600">${esc(msgTpl())}</textarea></label>
@@ -245,8 +246,8 @@ const dueIn=d=>Math.round((Date.parse(d)-Date.parse(today()))/864e5);
 let fiadoF="pend";
 function fiadoCard(x){const n=esc(S.prods[x.pid]?.name||x.name||"");let st,cl="";
  if(!x.due)st="Sem data combinada";else{const d=dueIn(x.due);if(d<0){st=`Atrasado ${-d} dia${d<-1?"s":""} · era ${dBR(x.due)}`;cl="neg"}else if(d===0){st="Vence hoje";cl="neg"}else st=`Vence ${dBR(x.due)} · em ${d} dia${d>1?"s":""}`}
- return`<div class="card stack"><div class="split"><b>${esc(x.client||"Sem nome")}</b><b class="num">${R(x.total)}</b></div>
-  <div class="sub">${n} · ${x.qty} un · venda de ${dBR(x.date)}</div>
+ return`<div class="card stack"><div class="split"><b>${esc(x.client||"Sem nome")}</b><b class="num">${R(owedOf(x))}</b></div>
+  <div class="sub">${n} · ${x.qty} un · venda de ${dBR(x.date)}${x.entry?` · total ${R(x.total)}, entrada ${R(x.entry)}`:""}</div>
   <div class="split"><b class="${cl}" style="font-size:13px">${st}</b><span class="sub num">${esc(x.phone?x.phone.replace(/^55(\d{10,11})$/,"$1").replace(/^(\d{2})(\d{4,5})(\d{4})$/,"($1) $2-$3"):"")}</span></div>
   <div class="grid2"><button class="btn pri" data-act="paid" data-doc="${x.doc}" data-id="${x.id}">Recebido</button>${x.phone?`<a class="btn" href="${waLink(x)}" target="_blank" rel="noopener">Cobrar (WhatsApp)</a>`:`<button class="btn" data-act="move" data-doc="${x.doc}" data-id="${x.id}">Detalhes</button>`}</div>
   <div class="split">${x.due&&x.due>=today()?`<button class="link" data-act="ics" data-doc="${x.doc}" data-id="${x.id}">Lembrar no iPhone</button>`:"<span></span>"}${x.phone?`<button class="link" data-act="move" data-doc="${x.doc}" data-id="${x.id}">Ver detalhes ›</button>`:""}</div></div>`}
@@ -263,9 +264,10 @@ async function icsSend(list,nome){const l=list.filter(x=>x.due&&x.due>=today());
  const file=new File([icsFor(l)],nome+".ics",{type:"text/calendar"});
  try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});return}}catch(e){if(e.name==="AbortError")return}
  try{const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=file.name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);toast("Abra o arquivo para adicionar ao Calendário.")}catch(e){toast("Não foi possível criar o lembrete neste aparelho.")}}
+const owedOf=x=>x.paid?0:x.total-(x.entry||0);
 const pendFiado=()=>S.moves.filter(x=>x.type==="sale"&&x.pay==="Fiado"&&!x.paid);
 /* ---------- Avisos ---------- */
-function dueAlerts(){const l=S.moves.filter(x=>x.type==="sale"&&x.pay==="Fiado"&&!x.paid&&x.due&&x.due<=today());return{late:l.filter(x=>x.due<today()),now:l.filter(x=>x.due===today()),sum:l.reduce((t,x)=>t+x.total,0),n:l.length}}
+function dueAlerts(){const l=S.moves.filter(x=>x.type==="sale"&&x.pay==="Fiado"&&!x.paid&&x.due&&x.due<=today());return{late:l.filter(x=>x.due<today()),now:l.filter(x=>x.due===today()),sum:l.reduce((t,x)=>t+owedOf(x),0),n:l.length}}
 const alertText=a=>[a.late.length?`${a.late.length} atrasado${a.late.length>1?"s":""}`:"",a.now.length?`${a.now.length} vence${a.now.length>1?"m":""} hoje`:""].filter(Boolean).join(" e ");
 const alertCard=()=>{const a=dueAlerts();return a.n?`<button class="card" data-act="tab" data-v="fiado" style="width:100%;text-align:left;margin:10px 0;border-color:#d92d20"><b class="neg">Fiado: ${alertText(a)}</b><div class="sub">${R(a.sum)} para cobrar. Toque para ver.</div></button>`:""};
 const notifOK=()=>"Notification" in window&&Notification.permission==="granted";
@@ -396,7 +398,7 @@ const V={
   <div class="chips">${[["todos","Todos"],["baixo","Estoque baixo"],["arq","Arquivados"]].map(([k,l])=>`<button class="chip" data-act="filter" data-v="${k}" aria-pressed="${filter===k}">${l}</button>`).join("")}</div>`}<div id="plist">${plist()}</div></div>`},
  vender(){const l=active();return`<h1>Registrar venda</h1><p class="sub">Toque em Vender no sabor.</p><button class="btn full" data-act="manual" style="margin-bottom:12px">Venda manual</button>${l.length?`<input id="q" type="search" placeholder="Buscar modelo ou sabor" aria-label="Buscar modelo ou sabor" value="${esc(q)}" style="margin-bottom:10px"><div id="plist">${plist()}</div>`:'<div class="card empty"><b>Nenhum modelo ainda</b>Cadastre um modelo e seus sabores para começar a vender.<br><button class="btn pri" data-act="new">Cadastrar modelo</button></div>'}`},
  fiado(){const all=S.moves.filter(x=>x.type==="sale"&&x.pay==="Fiado"),pend=all.filter(x=>!x.paid).sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999")||a.date.localeCompare(b.date)),rec=all.filter(x=>x.paid).reverse();
-  const tot=pend.reduce((t,x)=>t+x.total,0),late=pend.filter(x=>x.due&&x.due<today()).length,show=fiadoF==="pend"?pend:rec;
+  const tot=pend.reduce((t,x)=>t+owedOf(x),0),late=pend.filter(x=>x.due&&x.due<today()).length,show=fiadoF==="pend"?pend:rec;
   return`<h1>Fiado</h1><div class="card"><div class="lbl">A receber</div><div class="val">${R(tot)}</div><div class="sub">${pend.length} cliente${pend.length===1?"":"s"} devendo${late?` · <b class="neg">${late} atrasado${late>1?"s":""}</b>`:""}</div></div>
   ${"Notification"in window?(notifOK()?'<p class="sub" style="margin:8px 0 0">Avisos ativados. Você recebe um aviso por dia, ao abrir o app, quando houver fiado vencendo ou atrasado.</p>':'<button class="btn full" data-act="notifon" style="margin-top:12px">Ativar avisos de fiado</button>'):""}
   <button class="btn full" data-act="icsall" style="margin-top:12px">Criar lembretes no Calendário do iPhone</button>
@@ -580,8 +582,8 @@ function sell(id){const p=S.prods[id];if(!p)return;if(p.stock<=0)return toast("S
    if(!f.date.value||f.date.value>today())return fail("Escolha uma data até hoje.");
    if(!canWrite())return;
    const pay=$("#panel [data-act=pay][aria-pressed=true]").dataset.v;
-   const fd=pay==="Fiado"?fiadoRead(f,f.date.value):null;if(fd?.err)return fail(fd.err);
-   const r=addMove({type:"sale",pid:id,name:p.name,model:p.model,qty:v.qty,total:v.total,cost:v.cost,pay,paid:pay!=="Fiado",client:fd?fd.client:f.client.value.trim(),...(fd?{phone:fd.phone,due:fd.due}:{}),date:f.date.value});
+   const fd=pay==="Fiado"?fiadoRead(f,f.date.value,v.total):null;if(fd?.err)return fail(fd.err);
+   const r=addMove({type:"sale",pid:id,name:p.name,model:p.model,qty:v.qty,total:v.total,cost:v.cost,pay,paid:pay!=="Fiado",client:fd?fd.client:f.client.value.trim(),...(fd?{phone:fd.phone,due:fd.due,...(fd.entry?{entry:fd.entry}:{})}:{}),date:f.date.value});
    const left=p.stock-v.qty;if(pay==='Pix'&&v.total>0){close();render();pixSheet(v.total,'Venda registrada. Cobre '+(v.qty>1?v.qty+' × ':'')+p.name)}else done(`Venda de ${R(v.total)} registrada. Restam ${left}.`,()=>delMove(r.doc,r.id))});
  function calc(){const qty=int($("#f_qty").value),price=money($("#f_price").value),disc=$("#f_disc").value.trim()?money($("#f_disc").value):0,total=qty*price-disc;return{qty,price,disc,total,cost:Math.round(qty*p.avg)}}
  const upd=()=>{const v=calc(),ok=v.qty>0&&v.price>=0&&v.disc>=0;$("#preview").innerHTML=ok?`<div class="split"><span>Total da venda</span><b class="val">${R(v.total)}</b></div><div class="split"><span class="sub">Lucro desta venda</span><b class="${v.total<v.cost?"neg":"pos"}">${R(v.total-v.cost)}</b></div>`:'<span class="sub">Informe quantidade e preço.</span>'};
@@ -616,8 +618,8 @@ function manualSale(){const all=Object.values(S.prods);
    if(!f.date.value||f.date.value>today())return fail("Escolha uma data até hoje.");
    if(!canWrite())return;
    const pay=$("#panel [data-act=pay][aria-pressed=true]").dataset.v,name=flavor?model+" · "+flavor:model;
-   const fd=pay==="Fiado"?fiadoRead(f,f.date.value):null;if(fd?.err)return fail(fd.err);
-   const r=addMove({type:"sale",manual:true,pid:null,name,model,flavor,qty,total,cost,pay,paid:pay!=="Fiado",client:fd?fd.client:f.client.value.trim(),...(fd?{phone:fd.phone,due:fd.due}:{}),date:f.date.value});
+   const fd=pay==="Fiado"?fiadoRead(f,f.date.value,total):null;if(fd?.err)return fail(fd.err);
+   const r=addMove({type:"sale",manual:true,pid:null,name,model,flavor,qty,total,cost,pay,paid:pay!=="Fiado",client:fd?fd.client:f.client.value.trim(),...(fd?{phone:fd.phone,due:fd.due,...(fd.entry?{entry:fd.entry}:{})}:{}),date:f.date.value});
    if(pay==='Pix'&&total>0){close();render();pixSheet(total,'Venda manual registrada. Cobre '+name)}else done(`Venda manual de ${R(total)} registrada. Lucro ${R(total-cost)}.`,()=>delMove(r.doc,r.id))});
  const upd=()=>{const q=int($("#f_qty").value),c=money($("#f_cost").value),t=money($("#f_total").value),ok=q>0&&c>=0&&t>=0;
   $("#preview").innerHTML=ok?`<div class="split"><span>Custo por unidade</span><b class="num">${R(c/q)}</b></div><div class="split"><span>Venda por unidade</span><b class="num">${R(t/q)}</b></div><div class="split"><span>Lucro desta venda</span><b class="val ${t<c?"neg":"pos"}">${R(t-c)}</b></div>`:'<span class="sub">Informe quantidade, custo total e valor da venda para ver o lucro.</span>'};
@@ -629,7 +631,7 @@ function product(id){const p=S.prods[id];if(!p)return;const mine=S.moves.filter(
  const inv=mine.reduce((s,x)=>s+(x.type==="buy"?buyV(x):0),0),rev=sales.reduce((s,x)=>s+x.total,0),pro=sales.reduce((s,x)=>s+x.total-x.cost,0)-mine.reduce((s,x)=>s+(x.loss||0),0);
  sheet(esc(p.name),`<div class="stack"><div class="split" style="justify-content:flex-start;align-items:center">${thumb(p)}<div><div class="val">${R(p.price)}</div><div class="sub">Custo ${R(p.avg)} · lucro ${R(p.price-p.avg)} por un · ${esc(p.cat||"sem categoria")}</div></div></div>
   ${p.archived?'<button class="btn pri full" data-act="unarch" data-id="'+id+'">Reativar sabor</button>':`<button class="btn pri full" data-act="sell" data-id="${id}" ${p.stock<=0?"disabled":""}>Registrar venda</button><div class="grid2"><button class="btn" data-act="restock" data-id="${id}">Repor estoque</button><button class="btn" data-act="edit" data-id="${id}">Editar sabor</button></div><button class="btn full" data-act="editmodel" data-m="${esc(p.model)}">Editar modelo e preço</button>`}
-  <div class="grid2">${kpi("Em estoque",p.stock,low(p))}${kpi("Vendidos",p.sold)}${kpi("Investido",R(inv))}${kpi("Voltou",R(sales.reduce((s,x)=>s+(x.paid?x.total:0),0)))}${kpi("Faturamento",R(rev))}${kpi("Lucro",R(pro),"",pro<0?"neg":"pos")}</div>
+  <div class="grid2">${kpi("Em estoque",p.stock,low(p))}${kpi("Vendidos",p.sold)}${kpi("Investido",R(inv))}${kpi("Voltou",R(sales.reduce((s,x)=>s+(x.paid?x.total:(x.entry||0)),0)))}${kpi("Faturamento",R(rev))}${kpi("Lucro",R(pro),"",pro<0?"neg":"pos")}</div>
   ${mine.length?`<div class="list">${mine.slice(-10).reverse().map(moveRow).join("")}</div>`:""}
   <button class="btn full" data-act="adjust" data-id="${id}">Corrigir contagem do estoque</button>
   ${p.archived?"":`<button class="btn full" data-act="arch" data-id="${id}">Arquivar sabor (mantém o histórico)</button>`}
@@ -639,6 +641,7 @@ function moveSheet(doc,id){const x=docs()[doc]?.items[id];if(!x)return;const p=S
  const lines=[["Data",dBR(x.date)],[x.type==="exp"?"Descrição":"Item",x.type==="exp"?x.desc:p?.name||x.name]];
  if(x.qty!=null)lines.push(["Quantidade",x.qty]);
  if(x.type==="sale")lines.push(["Origem",x.manual?"Venda manual":"Meu estoque"],["Total",R(x.total)],["Custo",R(x.cost)],["Lucro",R(x.total-x.cost)],["Pagamento",x.pay+(x.paid?"":" (a receber)")],["Cliente",x.client||"—"]);
+ if(x.type==="sale"&&x.entry)lines.push(["Entrada",R(x.entry)],["Falta receber",R(owedOf(x))]);
  if(x.type==="sale"&&x.phone)lines.push(["Telefone",x.phone]);if(x.type==="sale"&&x.due)lines.push(["Pagamento combinado",dBR(x.due)]);
  if(x.type==="buy")lines.push(["Custo total",R(buyV(x))],["Custo por unidade",R(buyV(x)/x.qty)]);
  if(x.type==="exp")lines.push(["Valor",R(x.value)]);
@@ -687,9 +690,9 @@ async function saveFile(filename,text,type){
   const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)
  }catch(e){if(e.code!=="declined"&&e.name!=="AbortError")toast("Não foi possível salvar o arquivo.")}}
 function csv(){const cell=v=>{let s=String(v??"");if(typeof v==="string"&&/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'},n=c=>c==null?"":mIn(c);
- const rows=[["Data","Tipo","Item ou descrição","Quantidade","Valor","Custo","Lucro","Pagamento","Recebido","Cliente"]];
+ const rows=[["Data","Tipo","Item ou descrição","Quantidade","Valor","Custo","Lucro","Pagamento","Recebido","Cliente","Entrada"]];
  for(const x of S.moves){const name=x.type==="exp"?x.desc:S.prods[x.pid]?.name||x.name;
-  if(x.type==="sale")rows.push([dBR(x.date),x.manual?"Venda manual":"Venda",name,x.qty,n(x.total),n(x.cost),(x.total<x.cost?"-":"")+n(Math.abs(x.total-x.cost)),x.pay,x.paid?"Sim":"Não",x.client]);
+  if(x.type==="sale")rows.push([dBR(x.date),x.manual?"Venda manual":"Venda",name,x.qty,n(x.total),n(x.cost),(x.total<x.cost?"-":"")+n(Math.abs(x.total-x.cost)),x.pay,x.paid?"Sim":"Não",x.client,n(x.entry||0)]);
   else if(x.type==="buy")rows.push([dBR(x.date),"Compra",name,x.qty,n(buyV(x))]);
   else if(x.type==="exp")rows.push([dBR(x.date),"Despesa",name,"",n(x.value)]);
   else rows.push([dBR(x.date),"Ajuste",name,x.qty,"",n(x.loss)])}
