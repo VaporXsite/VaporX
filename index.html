@@ -238,10 +238,10 @@ const waLink=x=>{let p=digits(x.phone);if(p.length<=11)p="55"+p;return"https://w
 function msgEdit(){form("Mensagem de cobrança",`<p class="sub" style="margin:0">Use estes campos no texto, que o app troca pelos dados do cliente: <b>{nome}</b>, <b>{valor}</b>, <b>{produto}</b> e <b>{data}</b>.</p>
   <label class="field"><span>Mensagem</span><textarea id="f_t" name="t" rows="7" maxlength="600">${esc(msgTpl())}</textarea></label>
   <div class="card" id="msgprev"></div><button type="button" class="btn full" data-act="msgreset">Voltar ao texto padrão</button>`,"Salvar mensagem",f=>{
-  const t=f.t.value.trim();if(!t)return fail("Escreva a mensagem.");if(!canWrite())return;write("msgs",{cobranca:t===MSG0?"":t});done("Mensagem salva")});
+  const t=f.t.value.trim();if(!t)return fail("Escreva a mensagem.");if(!canWrite())return;write("msgs",{...docs().msgs,cobranca:t===MSG0?"":t});done("Mensagem salva")});
  msgPrev()}
 const msgPrev=()=>{const e=$("#msgprev"),t=$("#f_t");if(e&&t)e.innerHTML='<div class="sub">Exemplo</div>'+esc(msgFill(t.value||MSG0,{client:"Maria Souza",total:13000,name:"Barra 40 g",due:today()})).replace(/\n/g,"<br>")};
-document.addEventListener("input",e=>{if(e.target.id==="f_t")msgPrev()});
+document.addEventListener("input",e=>{if(e.target.id==="f_t")msgPrev();if(e.target.id==="o_link")refreshCopy()});
 const dueIn=d=>Math.round((Date.parse(d)-Date.parse(today()))/864e5);
 let fiadoF="pend";
 function fiadoCard(x){const n=esc(S.prods[x.pid]?.name||x.name||"");let st,cl="";
@@ -315,11 +315,12 @@ function moveFlavor(id,dir){if(!canWrite())return;const p=S.prods[id];if(!p)retu
 function cfgRename(a,b){const c=docs().cfg;if(!c)return;write("cfg",{...c,models:(c.models||[]).map(x=>x===a?b:x),flavors:Object.fromEntries(Object.entries(c.flavors||{}).map(([k,v])=>[k===a?b:k,v])),photos:Object.fromEntries(Object.entries(c.photos||{}).map(([k,v])=>[k===a?b:k,v]))})}
 /* texto do estoque para o WhatsApp: mesma ordem da lista, sem quantidades */
 function stockText(o){const g={};Object.values(S.prods).filter(p=>!p.archived&&(o.all||p.stock>0)).forEach(p=>(g[p.model||""]||(g[p.model||""]=[])).push(p));
- return orderedModels(Object.keys(g)).map(m=>{const v=orderedFlavors(m,g[m]),pr=[...new Set(v.map(x=>x.price))],fmt=c=>mIn(c)+" R$",lines=[];
+ const body=orderedModels(Object.keys(g)).map(m=>{const v=orderedFlavors(m,g[m]),pr=[...new Set(v.map(x=>x.price))],fmt=c=>mIn(c)+" R$",lines=[];
   if(m)lines.push(m);if(o.price&&pr.length===1)lines.push(fmt(pr[0]));
-  v.forEach(x=>lines.push(x.flavor+(o.price&&pr.length>1?" - "+fmt(x.price):"")));return lines.join("\n")}).join("\n————————————————\n")}
-function refreshCopy(){cpOpt={price:$("#o_price").checked,all:$("#o_all").checked};const t=stockText(cpOpt);$("#cptxt").value=t||"Nenhum sabor em estoque.";$("#wa").href="https://wa.me/?text="+encodeURIComponent(t)}
-function copyStock(){sheet("Copiar estoque",`<div class="stack"><label class="chk"><input type="checkbox" id="o_price" ${cpOpt.price?"checked":""}> Mostrar preço</label><label class="chk"><input type="checkbox" id="o_all" ${cpOpt.all?"checked":""}> Incluir sabores esgotados</label>
+  v.forEach(x=>lines.push(x.flavor+(o.price&&pr.length>1?" - "+fmt(x.price):"")));return lines.join("\n")}).join("\n————————————————\n");return o.link?(body?body+"\n————————————————\n":"")+"📸 Catálogo com fotos👇🏻👇🏻\n"+o.link:body}
+function refreshCopy(){cpOpt={price:$("#o_price").checked,all:$("#o_all").checked,link:$("#o_link").value.trim()};const t=stockText(cpOpt);$("#cptxt").value=t||"Nenhum sabor em estoque.";$("#wa").href="https://wa.me/?text="+encodeURIComponent(t)}
+function copyStock(){cpOpt.link=docs().msgs?.catalogo||"";sheet("Copiar estoque",`<div class="stack"><label class="chk"><input type="checkbox" id="o_price" ${cpOpt.price?"checked":""}> Mostrar preço</label><label class="chk"><input type="checkbox" id="o_all" ${cpOpt.all?"checked":""}> Incluir sabores esgotados</label>
+ <label class="field"><span>Link do catálogo com fotos (vai no final da lista)</span><input id="o_link" type="url" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://..." value="${esc(docs().msgs?.catalogo||"")}"></label>
  <textarea id="cptxt" readonly rows="14" aria-label="Texto do estoque"></textarea><button class="btn pri full" data-act="copytxt">Copiar texto</button><a class="btn full" id="wa" target="_blank" rel="noopener">Abrir no WhatsApp</a><p class="sub" style="margin:0">Só entram sabores com estoque, sem quantidade. A ordem é a que você deixou em Modelos, com o botão Ordenar lista.</p></div>`);refreshCopy()}
 function moveRow(x){const p=S.prods[x.pid],n=esc(p?.name||x.name||"");let t,s,v,c="";
  if(x.type==="sale"){t=n;s=`Venda${x.manual?" manual":""} · ${x.qty} un · ${esc(x.pay)}${x.paid?"":" (a receber)"}`;v="+"+R(x.total);c="pos"}
@@ -713,7 +714,7 @@ function validate(j){if(j?.app!=="modelos-sabores"||!j.docs)throw 0;const int_=N
     const need={sale:["qty","total","cost"],buy:["qty","unit"],exp:["value"],adj:["qty","loss"]}[x.type];if(!need||!need.every(f=>int_(x[f])))throw 0}
    out[k]={items:v.items}}
   else if(k==="cfg"){const ok=a=>Array.isArray(a)&&a.every(x=>typeof x==="string");if(!ok(v.models||[])||!Object.values(v.flavors||{}).every(ok))throw 0;out[k]={models:v.models||[],flavors:v.flavors||{},photos:Object.fromEntries(Object.entries(v.photos||{}).filter(([,x])=>typeof x==="string"&&x.startsWith("data:image/")&&x.length<200000))}}
-  else if(k==="msgs"){if(typeof v.cobranca!=="string"||v.cobranca.length>600)throw 0;out[k]={cobranca:v.cobranca}}
+  else if(k==="msgs"){if((v.cobranca!=null&&(typeof v.cobranca!=="string"||v.cobranca.length>600))||(v.catalogo!=null&&(typeof v.catalogo!=="string"||v.catalogo.length>400)))throw 0;out[k]={...(v.cobranca!=null?{cobranca:v.cobranca}:{}),...(v.catalogo!=null?{catalogo:v.catalogo}:{})}}
   else if(k==="pix"){if(!["cpf","tel","email","rand"].includes(v.type)||typeof v.key!=="string"||v.key.length>100)throw 0;out[k]={type:v.type,key:v.key,...(typeof v.holder==="string"?{holder:v.holder.slice(0,60)}:{}),...(typeof v.bank==="string"?{bank:v.bank.slice(0,40)}:{})}}
   else throw 0}
  return out}
@@ -770,7 +771,7 @@ document.addEventListener("click",e=>{
 document.addEventListener("submit",e=>{e.preventDefault();$("#panel .err").hidden=true;onSubmit?.(e.target.elements)});
 document.addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;$("#plist").innerHTML=plist()}});
 document.addEventListener("change",e=>{if(e.target.id==="cmpA"||e.target.id==="cmpB"){cmpA=$("#cmpA").value;cmpB=$("#cmpB").value;render()}});
-document.addEventListener("change",e=>{if(e.target.id==="o_price"||e.target.id==="o_all")refreshCopy()});
+document.addEventListener("change",e=>{if(e.target.id==="o_link"){const v=e.target.value.trim();if(canWrite())write("msgs",{...docs().msgs,catalogo:v});refreshCopy();toast(v?"Link salvo.":"Link removido.")}if(e.target.id==="o_price"||e.target.id==="o_all")refreshCopy()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&$("#sheet").hidden)render()});
 boot();
