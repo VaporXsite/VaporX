@@ -127,6 +127,8 @@ nav .sell svg{width:48px;height:48px;padding:11px;margin-top:-24px;border-radius
 #panel form{display:flex;flex-direction:column;gap:12px}
 #panel .list,#panel .card{background:var(--bg)}
 .err{color:var(--neg);font-weight:700;font-size:14px;margin:0}
+#warn{position:fixed;left:16px;right:16px;top:calc(12px + env(safe-area-inset-top,0px));max-width:600px;margin:0 auto;z-index:60;background:#d99a20;color:#1a1200;border-radius:16px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.4);display:flex;gap:12px;align-items:flex-start}
+#warn[hidden]{display:none}#warn b{display:block;font-size:15px}#warn span{font-size:14px}#warn button{margin-left:auto;background:#1a1200;color:#fff;border:0;border-radius:10px;padding:8px 12px;font-weight:700}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(92px + env(safe-area-inset-bottom,0px));max-width:600px;margin:0 auto;z-index:40;background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:600}
 #toast button{background:none;border:0;font-weight:800;text-decoration:underline;padding:6px}
 </style>
@@ -269,6 +271,8 @@ const pendFiado=()=>S.moves.filter(x=>x.type==="sale"&&x.pay==="Fiado"&&!x.paid)
 /* ---------- Avisos ---------- */
 function dueAlerts(){const l=S.moves.filter(x=>x.type==="sale"&&x.pay==="Fiado"&&!x.paid&&x.due&&x.due<=today());return{late:l.filter(x=>x.due<today()),now:l.filter(x=>x.due===today()),sum:l.reduce((t,x)=>t+owedOf(x),0),n:l.length}}
 const alertText=a=>[a.late.length?`${a.late.length} atrasado${a.late.length>1?"s":""}`:"",a.now.length?`${a.now.length} vence${a.now.length>1?"m":""} hoje`:""].filter(Boolean).join(" e ");
+const backupCard=()=>{if(demo||!S.moves.length)return"";const l=lsGet("vx.lastbackup"),d=l?Math.round((Date.parse(today())-Date.parse(l))/864e5):null;if(d!==null&&d<7)return"";
+ return`<div class="card" style="margin:10px 0;border-color:#d99a20"><b>Faça um backup dos seus dados</b><div class="sub">${d===null?"Você ainda não salvou nenhum backup.":`Último backup há ${d} dias.`} Se o iPhone apagar os dados do app, sem backup o histórico se perde.</div><button class="btn pri full" data-act="export" style="margin-top:10px">Salvar backup agora</button></div>`};
 const alertCard=()=>{const a=dueAlerts();return a.n?`<button class="card" data-act="tab" data-v="fiado" style="width:100%;text-align:left;margin:10px 0;border-color:#d92d20"><b class="neg">Fiado: ${alertText(a)}</b><div class="sub">${R(a.sum)} para cobrar. Toque para ver.</div></button>`:""};
 const notifOK=()=>"Notification" in window&&Notification.permission==="granted";
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
@@ -279,6 +283,7 @@ async function notifyDue(){if(demo||!ready)return;const a=dueAlerts();
  try{const r=await navigator.serviceWorker?.getRegistration();if(r)return r.showNotification(t,o);new Notification(t,o)}catch(e){}}
 async function notifOn(){if(!("Notification"in window))return toast("Este aparelho não permite avisos aqui. No iPhone, abra o app pelo ícone na tela de início.");
  const p=await Notification.requestPermission();if(p!=="granted")return toast("Avisos não liberados. Libere em Ajustes > Notificações.");lsSet("vx.notifday","");render();toast("Avisos ativados.");notifyDue()}
+try{navigator.storage?.persist?.()}catch(e){}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)render()});
 /* ---------- telas ---------- */
 let tab="inicio",month=curMonth(),cmpA=null,cmpB=null,q="",filter="todos",histType="todos",histMonth=curMonth();
@@ -368,7 +373,7 @@ const V={
   const diff=a.back-a.invest,pct=a.invest?Math.min(100,a.back/a.invest*100):0;
   const sm={};list.forEach(p=>{const k=p.model||p.name,o=sm[k]||(sm[k]={name:k,n:0,u:0,v:0});o.n++;o.u+=Math.max(0,p.stock);o.v+=Math.max(0,p.stock)*p.avg});
   const lows=list.filter(x=>x.stock<=x.min),stockU=list.reduce((s,x)=>s+Math.max(0,x.stock),0),stockC=list.reduce((s,x)=>s+Math.max(0,x.stock)*x.avg,0),stockP=list.reduce((s,x)=>s+Math.max(0,x.stock)*x.price,0);
-  return`<div class="logo"><img src="logo.png" alt="VaporX" width="220" height="155"></div><h1>Dashboard de vendas</h1>${alertCard()}
+  return`<div class="logo"><img src="logo.png" alt="VaporX" width="220" height="155"></div><h1>Dashboard de vendas</h1>${backupCard()}${alertCard()}
   <div class="chips" role="group" aria-label="Período">${PERIODS.map(([k,l])=>`<button class="chip" data-act="per" data-v="${k}" aria-pressed="${per===k}">${l}</button>`).join("")}</div>
   <section class="card" style="margin-top:10px"><div class="lbl">Faturamento · ${P.title}</div><div class="big">${R(c.rev)}</div>${vs(c.rev,o.rev)}</section>
   <div class="grid2" style="margin-top:10px">${kpi("Lucro",R(c.profit),vs(c.profit,o.profit),c.profit<0?"neg":"pos")}${kpi("Margem de lucro",c.rev?(c.profit/c.rev*100).toFixed(1).replace(".",",")+"%":"—",'<div class="sub">do faturamento</div>')}${kpi("Vendas",c.n,vs(c.n,o.n))}${kpi("Unidades vendidas",c.units,vs(c.units,o.units))}${kpi("Ticket médio",c.n?R(c.rev/c.n):"—",'<div class="sub">por venda</div>')}${kpi("Compras e despesas",R(c.buy+c.exp),'<div class="sub">no período</div>')}</div>
@@ -460,6 +465,11 @@ let onSubmit=null,onOk=null,tTimer;
 function form(title,inner,label,fn){onSubmit=fn;sheet(title,`<form novalidate>${inner}<p class="err" role="alert" hidden></p><button class="btn pri full" type="submit">${label}</button></form>`)}
 function fail(msg){const e=$("#panel .err");e.textContent=msg;e.hidden=false;e.scrollIntoView({block:"nearest"})}
 function ask(title,text,label,fn){onOk=fn;sheet(title,`<div class="stack"><p style="margin:0">${text}</p><button class="btn dan full" data-act="ok">${label}</button><button class="btn full" data-act="close">Cancelar</button></div>`)}
+let wt;function stockWarn(p,left){if(left>0)return;
+ const rest=Object.values(S.prods).filter(x=>!x.archived&&x.model===p.model&&x.id!==p.id).reduce((t,x)=>t+Math.max(0,x.stock),0),mdl=p.model?` do modelo ${p.model}`:"";
+ let w=$("#warn");if(!w){w=document.createElement("div");w.id="warn";w.setAttribute("role","alert");document.body.append(w)}
+ w.innerHTML=`<div><b>⚠️ Acabou o sabor ${esc(p.flavor||p.name)}${esc(mdl)}</b><span>${p.model&&rest<=0?`O modelo ${esc(p.model)} ficou sem estoque.`:p.model?`Ainda restam ${rest} un nos outros sabores.`:"Sem estoque."} Hora de repor.</span></div><button type="button">Ok</button>`;
+ w.hidden=false;w.querySelector("button").onclick=()=>w.hidden=true;clearTimeout(wt);wt=setTimeout(()=>w.hidden=true,12000)}
 function toast(msg,undo){const t=$("#toast");t.innerHTML="";const s=document.createElement("span");s.textContent=msg;t.append(s);
  if(undo){const b=document.createElement("button");b.textContent="Desfazer";b.onclick=()=>{t.hidden=true;undo();render()};t.append(b)}
  t.hidden=false;clearTimeout(tTimer);tTimer=setTimeout(()=>t.hidden=true,6000)}
@@ -585,7 +595,7 @@ function sell(id){const p=S.prods[id];if(!p)return;if(p.stock<=0)return toast("S
    const pay=$("#panel [data-act=pay][aria-pressed=true]").dataset.v;
    const fd=pay==="Fiado"?fiadoRead(f,f.date.value,v.total):null;if(fd?.err)return fail(fd.err);
    const r=addMove({type:"sale",pid:id,name:p.name,model:p.model,qty:v.qty,total:v.total,cost:v.cost,pay,paid:pay!=="Fiado",client:fd?fd.client:f.client.value.trim(),...(fd?{phone:fd.phone,due:fd.due,...(fd.entry?{entry:fd.entry}:{})}:{}),date:f.date.value});
-   const left=p.stock-v.qty;if(pay==='Pix'&&v.total>0){close();render();pixSheet(v.total,'Venda registrada. Cobre '+(v.qty>1?v.qty+' × ':'')+p.name)}else done(`Venda de ${R(v.total)} registrada. Restam ${left}.`,()=>delMove(r.doc,r.id))});
+   const left=p.stock-v.qty;stockWarn(p,left);if(pay==='Pix'&&v.total>0){close();render();pixSheet(v.total,'Venda registrada. Cobre '+(v.qty>1?v.qty+' × ':'')+p.name)}else done(`Venda de ${R(v.total)} registrada. Restam ${left}.`,()=>delMove(r.doc,r.id))});
  function calc(){const qty=int($("#f_qty").value),price=money($("#f_price").value),disc=$("#f_disc").value.trim()?money($("#f_disc").value):0,total=qty*price-disc;return{qty,price,disc,total,cost:Math.round(qty*p.avg)}}
  const upd=()=>{const v=calc(),ok=v.qty>0&&v.price>=0&&v.disc>=0;$("#preview").innerHTML=ok?`<div class="split"><span>Total da venda</span><b class="val">${R(v.total)}</b></div><div class="split"><span class="sub">Lucro desta venda</span><b class="${v.total<v.cost?"neg":"pos"}">${R(v.total-v.cost)}</b></div>`:'<span class="sub">Informe quantidade e preço.</span>'};
  $("#panel form").oninput=upd;upd();
@@ -684,12 +694,12 @@ async function pixCopy(text,ok){const t=$("#pixcode");try{await navigator.clipbo
 /* ---------- backup ---------- */
 async function saveFile(filename,text,type){
  try{const dl=window.claude?.use?await claude.use("downloads"):null;
-  if(dl){await dl.save({filename,data:text});return}
+  if(dl){await dl.save({filename,data:text});return true}
   if(window.claude){toast("Não dá para salvar arquivos nesta tela. Abra no navegador.");return}
   const file=new File([text],filename,{type});
-  if(navigator.canShare?.({files:[file]})&&matchMedia("(pointer:coarse)").matches){await navigator.share({files:[file]});return}
-  const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)
- }catch(e){if(e.code!=="declined"&&e.name!=="AbortError")toast("Não foi possível salvar o arquivo.")}}
+  if(navigator.canShare?.({files:[file]})&&matchMedia("(pointer:coarse)").matches){await navigator.share({files:[file]});return true}
+  const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return true
+ }catch(e){if(e.code!=="declined"&&e.name!=="AbortError")toast("Não foi possível salvar o arquivo.")}return false}
 function csv(){const cell=v=>{let s=String(v??"");if(typeof v==="string"&&/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'},n=c=>c==null?"":mIn(c);
  const rows=[["Data","Tipo","Item ou descrição","Quantidade","Valor","Custo","Lucro","Pagamento","Recebido","Cliente","Entrada"]];
  for(const x of S.moves){const name=x.type==="exp"?x.desc:S.prods[x.pid]?.name||x.name;
@@ -698,7 +708,7 @@ function csv(){const cell=v=>{let s=String(v??"");if(typeof v==="string"&&/^[=+\
   else if(x.type==="exp")rows.push([dBR(x.date),"Despesa",name,"",n(x.value)]);
   else rows.push([dBR(x.date),"Ajuste",name,x.qty,"",n(x.loss)])}
  return"﻿"+rows.map(r=>r.map(cell).join(";")).join("\r\n")}
-function backup(){sheet("Backup e planilha",`<div class="stack"><p class="sub" style="margin:0">Guarde uma cópia de vez em quando. O arquivo de backup recupera tudo; a planilha abre no Excel ou Numbers.</p>
+function backup(){sheet("Backup e planilha",`<div class="stack"><p class="sub" style="margin:0">${lsGet("vx.lastbackup")?"Último backup: "+dBR(lsGet("vx.lastbackup"))+". ":""}Guarde uma cópia de vez em quando. O arquivo de backup recupera tudo; a planilha abre no Excel ou Numbers.</p>
  <button class="btn pri full" data-act="export">Salvar backup</button><button class="btn full" data-act="csv">Baixar planilha (CSV)</button><button class="btn full" data-act="pixcfg">Configurar chave Pix</button>
  <label class="field"><span>Restaurar backup (substitui os dados atuais)</span><input type="file" id="imp" accept=".json,application/json"></label></div>`);
  $("#imp").onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text()),d=validate(j);
@@ -762,7 +772,7 @@ document.addEventListener("click",e=>{
     if(!canWrite())return;const d=docs();for(const k in d)if(k.startsWith("m_")){const items=Object.fromEntries(Object.entries(d[k].items).filter(([,x])=>x.pid!==id));if(Object.keys(items).length!==Object.keys(d[k].items).length)write(k,Object.keys(items).length?{items}:null)}
     write("p_"+id,null);done("Produto excluído")})},
   ok(){onOk?.()},
-  export:()=>saveFile(`sabores-backup-${today()}.json`,JSON.stringify({app:"modelos-sabores",date:today(),docs:docs()}),"application/json"),
+  export:async()=>{if(await saveFile(`sabores-backup-${today()}.json`,JSON.stringify({app:"modelos-sabores",date:today(),docs:docs()}),"application/json")){lsSet("vx.lastbackup",today());render();toast("Backup salvo. Guarde o arquivo no iCloud ou no Arquivos.")}},
   csv:()=>saveFile(`sabores-${today()}.csv`,csv(),"text/csv"),
   demo(){demo=makeDemo();render()},exitdemo(){demo=null;close();tab="inicio";render()}
  };
